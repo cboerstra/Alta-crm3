@@ -78,6 +78,7 @@ export default function CampaignDetail() {
     onSuccess: (res) => {
       toast.success(res.rows > 0 ? `Pulled ${res.rows} day(s) of insights` : "No new insights yet");
       utils.adCampaigns.getById.invalidate({ id: campaignId });
+      utils.adCampaigns.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });

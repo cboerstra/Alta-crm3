@@ -642,9 +642,9 @@ async function startServer() {
     }
   }, 60_000);
 
-  // Meta insights sync: refresh campaign spend/impressions hourly. Meta's
-  // reporting lags by a few hours anyway, so polling faster buys nothing and
-  // just burns API quota.
+  // Meta insights sync: refresh campaign spend/impressions every 20 minutes.
+  // Meta updates today's numbers through the day; this stays far below its
+  // rate limits for a handful of campaigns.
   const syncMetaMetrics = async () => {
     try {
       const { getMetaSettings } = await import("../marketingDb");
@@ -659,7 +659,7 @@ async function startServer() {
       console.error("[Meta Insights] Sync error:", err);
     }
   };
-  setInterval(syncMetaMetrics, 60 * 60_000);
+  setInterval(syncMetaMetrics, 20 * 60_000);
   setTimeout(syncMetaMetrics, 30_000);
 
   // CRM-list audiences re-upload to Meta about once a day; checked hourly.

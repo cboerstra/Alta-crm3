@@ -473,17 +473,24 @@ export async function syncCampaignMetrics(
 }
 
 /** Refreshes insights for every campaign that has been published to Meta. */
-export async function syncAllCampaignMetrics(): Promise<{ campaigns: number; rows: number }> {
+export async function syncAllCampaignMetrics(): Promise<{
+  campaigns: number;
+  rows: number;
+  failed: { id: number; name: string; error: string }[];
+}> {
   const { getAdCampaigns } = await import("../marketingDb");
   const all = await getAdCampaigns();
   const published = all.filter((c) => c.metaCampaignId);
   let rows = 0;
+  const failed: { id: number; name: string; error: string }[] = [];
   for (const c of published) {
     try {
       rows += await syncCampaignMetrics(c.id, { datePreset: "last_30d" });
     } catch (err) {
-      console.error(`[Meta] Metrics sync failed for campaign ${c.id}:`, err instanceof Error ? err.message : err);
+      const error = err instanceof Error ? err.message : String(err);
+      failed.push({ id: c.id, name: c.name, error });
+      console.error(`[Meta] Metrics sync failed for campaign ${c.id}:`, error);
     }
   }
-  return { campaigns: published.length, rows };
+  return { campaigns: published.length, rows, failed };
 }
