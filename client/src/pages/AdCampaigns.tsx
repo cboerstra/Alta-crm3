@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Megaphone, Plus, Sparkles, Loader2, AlertTriangle, CheckCircle2,
   DollarSign, MousePointerClick, Users, TrendingUp, Settings2, Pencil,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
@@ -280,6 +281,35 @@ export default function Campaigns() {
   const { data: campaigns, isLoading } = trpc.adCampaigns.list.useQuery(
     statusFilter === "all" ? undefined : { status: statusFilter as any }
   );
+  // Stats: refresh from Meta when the page opens if they're over 10 minutes old.
+  const quietRefresh = useRef(false);
+  const refreshStats = trpc.marketing.syncAllMetrics.useMutation({
+    onSuccess: (r) => {
+      const quiet = quietRefresh.current;
+      utils.adCampaigns.list.invalidate();
+      if (r.failed.length > 0) {
+        toast.error(`Couldn't refresh ${r.failed.map((f) => f.name).join(", ")}: ${r.failed[0].error}`);
+      } else if (!quiet) {
+        toast.success(r.campaigns > 0 ? `Stats refreshed for ${r.campaigns} campaign(s)` : "No published campaigns to refresh");
+      }
+    },
+    onError: (err) => { if (!quietRefresh.current) toast.error(err.message); },
+  });
+  const lastSynced = useMemo(() => {
+    const times = (campaigns ?? [])
+      .filter((c: any) => c.metaCampaignId && c.lastSyncedAt)
+      .map((c: any) => new Date(c.lastSyncedAt).getTime());
+    return times.length ? new Date(Math.min(...times)) : null;
+  }, [campaigns]);
+  const hasPublished = (campaigns ?? []).some((c: any) => c.metaCampaignId);
+  const [autoRefreshed, setAutoRefreshed] = useState(false);
+  useEffect(() => {
+    if (autoRefreshed || !campaigns || !hasPublished) return;
+    setAutoRefreshed(true);
+    if (!lastSynced || Date.now() - lastSynced.getTime() > 10 * 60_000) { quietRefresh.current = true; refreshStats.mutate(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaigns, hasPublished, autoRefreshed]);
+
   const { data: pages } = trpc.marketing.landingPagePicker.useQuery();
   const { data: templates } = trpc.templates.list.useQuery();
   const { data: sequences } = trpc.automations.list.useQuery();
@@ -459,6 +489,15 @@ export default function Campaigns() {
               <SelectItem value="archived">Archived</SelectItem>
             </SelectContent>
           </Select>
+          {hasPublished && (
+            <Button variant="outline" disabled={refreshStats.isPending} onClick={() => { quietRefresh.current = false; refreshStats.mutate(); }}
+              title={lastSynced ? `Stats updated ${lastSynced.toLocaleString()}` : "Stats not synced yet"}>
+              {refreshStats.isPending
+                ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                : <RefreshCw className="h-4 w-4 mr-1.5" />}
+              Refresh stats
+            </Button>
+          )}
           <Button onClick={() => { resetForm(); setCreateOpen(true); }}>
             <Plus className="h-4 w-4 mr-1.5" /> New campaign
           </Button>
@@ -466,6 +505,16 @@ export default function Campaigns() {
       </div>
 
       <ConnectionBanner />
+
+      {hasPublished && (
+        <p className="text-xs text-muted-foreground -mt-2">
+          {refreshStats.isPending
+            ? "Refreshing stats from Meta…"
+            : lastSynced
+              ? `Stats from Meta, updated ${timeAgo(lastSynced)}. Meta can take a few hours to report the latest spend.`
+              : "Stats haven't been pulled from Meta yet."}
+        </p>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
@@ -859,4 +908,13 @@ export default function Campaigns() {
       </Dialog>
     </div>
   );
+}
+
+function timeAgo(d: Date): string {
+  const mins = Math.round((Date.now() - d.getTime()) / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  return d.toLocaleString();
 }

@@ -504,13 +504,27 @@ export async function fetchCampaignInsights(
     query.date_preset = opts?.datePreset ?? "last_30d";
   }
 
-  const res = await graphRequest<{ data?: MetaInsightRow[] }>({
-    path: `${metaCampaignId}/insights`,
-    accessToken: creds.accessToken,
-    apiVersion: creds.apiVersion,
-    query,
-  });
-  return res?.data ?? [];
+  const fetchRows = async (q: Record<string, string>) => {
+    const res = await graphRequest<{ data?: MetaInsightRow[] }>({
+      path: `${metaCampaignId}/insights`,
+      accessToken: creds.accessToken,
+      apiVersion: creds.apiVersion,
+      query: q,
+    });
+    return res?.data ?? [];
+  };
+
+  const rows = await fetchRows(query);
+  // Meta's "last_Nd" presets end yesterday, so today's spend would never show.
+  // Fetch today separately and let it replace any row for the same date.
+  if (query.date_preset && query.date_preset.startsWith("last_")) {
+    const { date_preset: _preset, ...rest } = query;
+    const today = await fetchRows({ ...rest, date_preset: "today" });
+    const byDate = new Map(rows.map((r) => [r.date_start, r]));
+    for (const r of today) byDate.set(r.date_start, r);
+    return Array.from(byDate.values()).sort((a, b) => a.date_start.localeCompare(b.date_start));
+  }
+  return rows;
 }
 
 /** Pulls the lead-ish conversion count out of Meta's `actions` array. */
