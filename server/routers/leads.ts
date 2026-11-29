@@ -13,6 +13,7 @@ import { sendSmsOptInConfirmation } from "../smsReminderService";
 import { attributionInputSchema, clientIpFromRequest, normalizeAttribution } from "../meta/attribution";
 import { trackCapturedLead, reportLeadConversion } from "../meta/leadTracking";
 import { runTrigger } from "../automations/engine";
+import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
 
 /** Plain text typed in the editor keeps its line breaks once a logo makes the email HTML. */
 export function plainTextToHtml(text: string): string {
@@ -241,6 +242,9 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
       const page = await getLandingPageBySlug(input.slug);
       if (!page || !page.isActive) throw new Error("Landing page not found");
       if (!page.formEnabled) throw new Error("This page does not accept form submissions");
+      if (!consentSatisfied(page as ConsentPage, input)) {
+        throw new Error("Please tick the consent boxes and enter your phone number to continue");
+      }
       // Consent can only be given where the page actually asked for it.
       const smsConsent = page.smsConsentEnabled ? (input.smsConsent ?? false) : false;
 

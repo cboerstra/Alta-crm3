@@ -132,6 +132,26 @@ export const SYSTEM_TEMPLATES: SystemTemplate[] = [
     isSystem: true,
   },
   {
+    key: "homebuyer-quiz",
+    name: "Homebuyer Quiz",
+    category: "purchase",
+    description:
+      "The 10-question Homebuyer Quiz from altamortgagegroup.net, with the $500 gift card reward. Visitors learn as they answer; only those who pass see the CRM form, which requires text and email consent to claim the reward. Built as a full HTML page with the form placed inside it.",
+    headline: "Pass the quiz. Earn $500 toward your new home.",
+    subheadline: "Ten quick questions every homebuyer should know.",
+    bodyText:
+      "Score 8 out of 10 or better and claim a $500 gift card to Home Depot upon closed loan.",
+    ctaText: "Claim my $500 reward",
+    backgroundHtmlUrl: "/landing-templates/homebuyer-quiz.html",
+    accentColor: "#006A2F",
+    enabledFields: ["firstName", "lastName", "email", "phone", "optIn", "requireConsent"],
+    conversionEventName: "Lead",
+    confirmationEmailSubject: "You passed the Homebuyer Quiz",
+    confirmationEmailBody:
+      "<p>Hi {{firstName}},</p><p>Congratulations on passing the Homebuyer Quiz! Scott will be in touch about next steps and your $500 gift card to Home Depot upon closed loan.</p><p>— Alta Mortgage Group</p>",
+    isSystem: true,
+  },
+  {
     key: "simple-lead-capture",
     name: "Simple Lead Capture",
     category: "general",
@@ -148,6 +168,16 @@ export const SYSTEM_TEMPLATES: SystemTemplate[] = [
     isSystem: true,
   },
 ];
+
+/**
+ * Templates whose HTML page has an {{alta_form}} slot, so pages made from them
+ * place the CRM form inside the page rather than floating it over the top.
+ */
+const EMBEDDED_FORM_TEMPLATES = new Set(["homebuyer-quiz"]);
+
+export function templateFormEmbedded(key: string | null | undefined): boolean {
+  return !!key && EMBEDDED_FORM_TEMPLATES.has(key);
+}
 
 /**
  * Seeds the system templates, and keeps structural fields current on upgrade.
