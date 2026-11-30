@@ -48,6 +48,7 @@ import {
   Contact,
   Mail,
   Building2,
+  Menu as MenuIcon,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -170,7 +171,7 @@ function DashboardLayoutContent({
 }: DashboardLayoutContentProps) {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
-  const { state, toggleSidebar } = useSidebar();
+  const { state, toggleSidebar, setOpenMobile } = useSidebar();
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -184,6 +185,16 @@ function DashboardLayoutContent({
   const adminItems = visibleItems.filter((item) => item.section === "admin");
 
   const activeMenuItem = visibleItems.find((item) => item.path === location);
+
+  // Phone bottom tabs: campaigns first, everything else stays in the menu
+  const mobileTabs = [
+    { icon: Mail, label: "Email", path: "/campaigns" },
+    { icon: Megaphone, label: "Ads", path: "/ad-campaigns" },
+    { icon: LayoutDashboard, label: "Home", path: "/" },
+    { icon: Users, label: "Leads", path: "/leads" },
+  ];
+  const isTabActive = (path: string) =>
+    path === "/" ? location === "/" : location === path || location.startsWith(path + "/");
 
   useEffect(() => {
     if (isCollapsed) setIsResizing(false);
@@ -396,14 +407,46 @@ function DashboardLayoutContent({
               <div className="flex items-center gap-3">
                 <div className="flex flex-col gap-1">
                   <span className="tracking-tight text-foreground font-semibold">
-                    {activeMenuItem?.label ?? "Menu"}
+                    {activeMenuItem?.label ?? (location.startsWith("/ad-campaigns/") ? "Ad Campaign" : "Menu")}
                   </span>
                 </div>
               </div>
             </div>
           </div>
         )}
-        <main className="flex-1 p-4 md:p-6" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>{children}</main>
+        <main
+          className="flex-1 p-4 md:p-6"
+          style={{ paddingBottom: isMobile ? "calc(5rem + env(safe-area-inset-bottom))" : undefined }}
+        >
+          {children}
+        </main>
+        {isMobile && (
+          <nav
+            className="fixed bottom-0 inset-x-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:backdrop-blur grid grid-cols-5"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          >
+            {mobileTabs.map((tab) => {
+              const active = isTabActive(tab.path);
+              return (
+                <button
+                  key={tab.path}
+                  onClick={() => setLocation(tab.path)}
+                  className={`flex flex-col items-center justify-center gap-0.5 h-14 text-[11px] font-medium ${active ? "text-brand-green" : "text-muted-foreground"}`}
+                >
+                  <tab.icon className="h-5 w-5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setOpenMobile(true)}
+              className="flex flex-col items-center justify-center gap-0.5 h-14 text-[11px] font-medium text-muted-foreground"
+            >
+              <MenuIcon className="h-5 w-5" />
+              More
+            </button>
+          </nav>
+        )}
       </SidebarInset>
     </>
   );

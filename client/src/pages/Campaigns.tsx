@@ -121,16 +121,98 @@ export default function Campaigns() {
     });
   }
 
+  const pct = (n: number | null, d: number | null) => (n != null && d ? `${Math.round((n / d) * 100)}%` : undefined);
+
+  const renderActions = (c: any) => (
+    <div className="flex gap-1">
+      <Button variant="ghost" size="sm" onClick={() => setShowDetail(c.id)}>
+        <Eye className="w-4 h-4" />
+      </Button>
+      {(c.status === "draft" || c.status === "paused") && (
+        <Button variant="ghost" size="sm" title="Edit campaign" onClick={() => openEdit(c.id)}>
+          <Pencil className="w-4 h-4" />
+        </Button>
+      )}
+      {c.status === "draft" && (
+        <Button variant="ghost" size="sm" onClick={() => {
+          if (confirm(`Send campaign "${c.name}" to all matching recipients?`))
+            sendMutation.mutate({ id: c.id });
+        }}>
+          <Play className="w-4 h-4 text-green-600" />
+        </Button>
+      )}
+      {c.status === "sending" && (
+        <Button variant="ghost" size="sm" onClick={() => pauseMutation.mutate({ id: c.id })}>
+          <Pause className="w-4 h-4 text-yellow-600" />
+        </Button>
+      )}
+      {c.status === "paused" && (
+        <Button variant="ghost" size="sm" onClick={() => {
+          if (confirm(`Resume sending "${c.name}"?`))
+            sendMutation.mutate({ id: c.id });
+        }}>
+          <Play className="w-4 h-4 text-green-600" />
+        </Button>
+      )}
+      {(c.status === "draft" || c.status === "cancelled") && (
+        <Button variant="ghost" size="sm" onClick={() => {
+          if (confirm(`Delete campaign "${c.name}"?`))
+            deleteMutation.mutate({ id: c.id });
+        }}>
+          <Trash2 className="w-4 h-4 text-red-500" />
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Email Campaigns</h1>
         <Button onClick={() => setShowCreate(true)}>
           <Plus className="w-4 h-4 mr-2" /> New Campaign
         </Button>
       </div>
 
-      <div className="border rounded-md">
+      {/* Phone: one card per campaign */}
+      <div className="md:hidden space-y-3">
+        {isLoading ? (
+          <p className="text-center py-8 text-sm text-muted-foreground">Loading...</p>
+        ) : data?.campaigns.length === 0 ? (
+          <p className="text-center py-8 text-sm text-muted-foreground">No campaigns yet</p>
+        ) : data?.campaigns.map((c) => (
+          <Card key={c.id} className="cursor-pointer" onClick={() => setShowDetail(c.id)}>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{c.name}</p>
+                  <p className="text-xs text-muted-foreground truncate">{c.subject}</p>
+                </div>
+                <Badge variant={STATUS_COLORS[c.status] as any} className="shrink-0">{c.status}</Badge>
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {[
+                  { label: "Recip.", value: c.totalRecipients },
+                  { label: "Sent", value: c.totalSent },
+                  { label: "Opened", value: c.totalOpened, rate: pct(c.totalOpened, c.totalSent) },
+                  { label: "Clicked", value: c.totalClicked, rate: pct(c.totalClicked, c.totalSent) },
+                ].map((m: { label: string; value: number | null; rate?: string }) => (
+                  <div key={m.label}>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{m.label}</p>
+                    <p className="text-sm font-semibold">{m.value}</p>
+                    {m.rate && <p className="text-[11px] text-brand-green font-medium">{m.rate}</p>}
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end border-t pt-2" onClick={(e) => e.stopPropagation()}>
+                {renderActions(c)}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="border rounded-md hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -161,45 +243,7 @@ export default function Campaigns() {
                 <TableCell>{c.totalOpened}</TableCell>
                 <TableCell>{c.totalClicked}</TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => setShowDetail(c.id)}>
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                    {(c.status === "draft" || c.status === "paused") && (
-                      <Button variant="ghost" size="sm" title="Edit campaign" onClick={() => openEdit(c.id)}>
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                    )}
-                    {c.status === "draft" && (
-                      <Button variant="ghost" size="sm" onClick={() => {
-                        if (confirm(`Send campaign "${c.name}" to all matching recipients?`))
-                          sendMutation.mutate({ id: c.id });
-                      }}>
-                        <Play className="w-4 h-4 text-green-600" />
-                      </Button>
-                    )}
-                    {c.status === "sending" && (
-                      <Button variant="ghost" size="sm" onClick={() => pauseMutation.mutate({ id: c.id })}>
-                        <Pause className="w-4 h-4 text-yellow-600" />
-                      </Button>
-                    )}
-                    {c.status === "paused" && (
-                      <Button variant="ghost" size="sm" onClick={() => {
-                        if (confirm(`Resume sending "${c.name}"?`))
-                          sendMutation.mutate({ id: c.id });
-                      }}>
-                        <Play className="w-4 h-4 text-green-600" />
-                      </Button>
-                    )}
-                    {(c.status === "draft" || c.status === "cancelled") && (
-                      <Button variant="ghost" size="sm" onClick={() => {
-                        if (confirm(`Delete campaign "${c.name}"?`))
-                          deleteMutation.mutate({ id: c.id });
-                      }}>
-                        <Trash2 className="w-4 h-4 text-red-500" />
-                      </Button>
-                    )}
-                  </div>
+                  {renderActions(c)}
                 </TableCell>
               </TableRow>
             ))}
@@ -247,7 +291,7 @@ export default function Campaigns() {
 
             {!recipientsLocked && (<div className="border-t pt-4">
               <h3 className="text-sm font-medium mb-3">Recipient Filters</h3>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {form.audience === "re_agent" && (
                   <div>
                     <label className="text-xs text-muted-foreground">Tag</label>
@@ -332,7 +376,7 @@ export default function Campaigns() {
 
             <div className="border-t pt-4">
               <h3 className="text-sm font-medium mb-3">Batch Settings</h3>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-muted-foreground">Batch Size</label>
                   <Input type="number" min={1} max={200} value={form.batchSize}

@@ -477,7 +477,7 @@ export default function Campaigns() {
             Facebook and Instagram campaigns, their landing pages, and the follow-up they trigger.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-[150px] h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -609,7 +609,7 @@ export default function Campaigns() {
                             {c.utmCampaign ? ` · utm_campaign=${c.utmCampaign}` : null}
                           </p>
                         </div>
-                        <div className="grid grid-cols-4 gap-4 lg:gap-6 shrink-0">
+                        <div className="grid grid-cols-4 gap-2 sm:gap-4 lg:gap-6 shrink-0">
                           {[
                             { label: "Spend", value: money(c.totals?.spend) },
                             { label: "Impr.", value: (c.totals?.impressions ?? 0).toLocaleString() },
