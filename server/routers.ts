@@ -40,6 +40,7 @@ import { audiencesRouter } from "./routers/audiences";
 import { websitesRouter } from "./routers/websites";
 import { campaignsRouter } from "./routers/campaigns";
 import { mortgageClientsRouter } from "./routers/mortgageClients";
+import { pushRouter } from "./routers/push";
 
 function clientIp(req: { headers: Record<string, string | string[] | undefined>; ip?: string }): string {
   const fwd = req.headers["x-forwarded-for"];
@@ -210,6 +211,7 @@ export const appRouter = router({
   websites: websitesRouter,
   campaigns: campaignsRouter,
   mortgageClients: mortgageClientsRouter,
+  push: pushRouter,
 });
 
 export type AppRouter = typeof appRouter;

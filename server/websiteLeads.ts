@@ -25,6 +25,7 @@
  * { success: false, error: string }   on failure
  */
 
+import { alertAdminsOfLead } from "./adminAlerts";
 import { safeEqual } from "./_core/security";
 import { Router } from "express";
 import { createLead, logActivity, notifyAdminsBySms } from "./db";
@@ -179,6 +180,18 @@ export function registerWebsiteLeadRoute(app: Router) {
         `Source: altamortgagegroup.net`,
       ].filter(Boolean).join(" | ");
       notifyAdminsBySms(smsBody).catch(() => {/* non-critical */});
+
+      // Email + app push to admins (fire-and-forget)
+      alertAdminsOfLead({
+        title: `New lead: ${firstName.trim()} ${lastName.trim()}`,
+        lines: [
+          `From: altamortgagegroup.net (${source.replace(/_/g, " ")})`,
+          phone ? `Phone: ${phone.trim()}` : null,
+          `Email: ${email.trim()}`,
+          loanType ? `Interested in: ${loanType}` : null,
+        ].filter(Boolean) as string[],
+        path: `/leads/${leadId}`,
+      }).catch(() => {});
 
       res.status(200).json({ success: true, leadId });
     } catch (err) {

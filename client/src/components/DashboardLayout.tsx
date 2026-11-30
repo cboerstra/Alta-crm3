@@ -49,9 +49,13 @@ import {
   Mail,
   Building2,
   Menu as MenuIcon,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { toast } from "sonner";
+import { usePushAlerts } from "@/hooks/usePushAlerts";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { Button } from "./ui/button";
 
@@ -178,6 +182,33 @@ function DashboardLayoutContent({
   const isMobile = useIsMobile();
 
   const isAdmin = user?.role === "admin";
+  const pushAlerts = usePushAlerts();
+
+  const togglePushAlerts = async () => {
+    const { state, enable, disable } = pushAlerts;
+    if (state === "needs-install") {
+      toast.info("To get alerts on iPhone, open the CRM in Safari, tap Share → Add to Home Screen, then turn alerts on from the app.");
+      return;
+    }
+    if (state === "denied") {
+      toast.error("Notifications are blocked for this app. Turn them on in your phone's Settings → Notifications → Alta CRM.");
+      return;
+    }
+    if (state === "unsupported") {
+      toast.error("This browser can't receive notifications.");
+      return;
+    }
+    if (state === "on") {
+      await disable();
+      toast.success("New-lead alerts turned off on this device.");
+    } else if (await enable()) {
+      toast.success("New-lead alerts are on for this device. A test alert is on its way.");
+    }
+  };
+
+  useEffect(() => {
+    if (pushAlerts.error) toast.error(`Couldn't turn on alerts: ${pushAlerts.error}`);
+  }, [pushAlerts.error]);
 
   // Filter menu items based on role
   const visibleItems = menuItems.filter((item) => !item.adminOnly || isAdmin);
@@ -358,6 +389,20 @@ function DashboardLayoutContent({
                 <DropdownMenuSeparator />
                 {isAdmin && (
                   <>
+                    <DropdownMenuItem
+                      onClick={togglePushAlerts}
+                      disabled={pushAlerts.state === "working"}
+                      className="cursor-pointer"
+                    >
+                      {pushAlerts.state === "on" ? (
+                        <BellOff className="mr-2 h-4 w-4" />
+                      ) : (
+                        <Bell className="mr-2 h-4 w-4" />
+                      )}
+                      <span>
+                        {pushAlerts.state === "on" ? "Turn off lead alerts" : "Turn on lead alerts"}
+                      </span>
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setLocation("/users")}
                       className="cursor-pointer"

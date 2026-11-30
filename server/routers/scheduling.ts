@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { alertAdminsOfLead } from "../adminAlerts";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   getAvailabilityByUser, upsertAvailability, createBooking, getBookings,
@@ -170,6 +171,16 @@ async function bookTour(agent: Agent, input: {
       durationMinutes: input.durationMinutes, agentName: agent.name ?? "Agent", agentEmail: agent.email,
     }).catch((err) => console.error(`[Tour] Invite email failed for booking ${id}:`, err));
   }
+  alertAdminsOfLead({
+    title: `Tour request: ${input.guestName.trim()}`,
+    lines: [
+      `Home: ${home}`,
+      `When: ${start.toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" })}`,
+      phone ? `Phone: ${phone}` : null,
+      `Email: ${input.guestEmail.trim()}`,
+    ].filter(Boolean) as string[],
+    path: `/leads/${leadId}`,
+  }).catch(() => {});
   notifyAdminsBySms(
     `Tour request: ${home} | ${input.guestName.trim()} ${phone} | ${start.toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "short", timeStyle: "short" })}`
   ).catch(() => {});

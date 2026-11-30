@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { alertAdminsOfLead } from "../adminAlerts";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   createLead, getLeads, getLeadById, updateLead, updateLeadStage,
@@ -468,6 +469,17 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
         `Source: ${page.title}`,
       ].filter(Boolean).join(" | ");
       notifyAdminsBySms(adminSmsBody).catch(() => {/* silently ignore */});
+
+      // Email + app push to admins (fire-and-forget)
+      alertAdminsOfLead({
+        title: `New lead: ${input.firstName} ${input.lastName}`,
+        lines: [
+          `Signed up on: ${page.title}`,
+          input.phone ? `Phone: ${input.phone}` : null,
+          `Email: ${input.email}`,
+        ].filter(Boolean) as string[],
+        path: `/leads/${id}`,
+      }).catch(() => {});
 
       return { id, webinarId: page.webinarId, joinUrl };
     }),
