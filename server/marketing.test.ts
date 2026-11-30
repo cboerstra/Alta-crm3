@@ -8,6 +8,7 @@ import {
   buildTargetingSpec,
   createMetaAdCreative,
   createMetaCampaign,
+  setMetaCampaignSpecialAdCategories,
   normalizeAdAccountId,
   toMinorUnits,
   extractLeadCount,
@@ -231,12 +232,20 @@ describe("Marketing API requests", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("creates a housing campaign with its country and budget flag", async () => {
+  it("declares housing and financial products & services with the country and budget flag", async () => {
     const sent = captureRequests();
     await createMetaCampaign(creds, { name: "Grant", objective: "OUTCOME_LEADS" });
-    expect(sent[0].body.special_ad_categories).toEqual(["HOUSING"]);
+    expect(sent[0].body.special_ad_categories).toEqual(["HOUSING", "FINANCIAL_PRODUCTS_SERVICES"]);
     expect(sent[0].body.special_ad_category_country).toEqual(["US"]);
     expect(sent[0].body.is_adset_budget_sharing_enabled).toBe(false);
+  });
+
+  it("declares both categories on a campaign that already exists on Meta", async () => {
+    const sent = captureRequests();
+    await setMetaCampaignSpecialAdCategories(creds, "123");
+    expect(sent[0].url).toContain("/123");
+    expect(sent[0].body.special_ad_categories).toEqual(["HOUSING", "FINANCIAL_PRODUCTS_SERVICES"]);
+    expect(sent[0].body.special_ad_category_country).toEqual(["US"]);
   });
 
   it("leaves the country off when no special category is declared", async () => {

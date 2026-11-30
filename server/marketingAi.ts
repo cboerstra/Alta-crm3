@@ -148,7 +148,7 @@ const DRAFT_SCHEMA = {
  */
 const COMPLIANCE_RULES = `
 Hard rules for every draft:
-- This is MORTGAGE/HOUSING advertising. On Meta it runs under the HOUSING special ad category,
+- This is MORTGAGE/HOUSING advertising. On Meta it runs under the HOUSING and FINANCIAL PRODUCTS & SERVICES special ad categories,
   which BANS targeting by age, gender, ZIP-level radius under 15 miles, and most detailed interests.
   Draft targeting that stays legal: broad geography (city/region/state), age 18-65 only.
 - Never state a specific interest rate, APR, payment amount, or approval guarantee.

@@ -128,13 +128,20 @@ export function buildTargetingSpec(t: MetaTargeting | undefined | null): Record<
 
 // ─── Campaign level ──────────────────────────────────────────────────────────
 
+/**
+ * Every Alta campaign is mortgage advertising, which Meta treats as both a
+ * housing ad and a financial products & services ad. Both are declared on
+ * every campaign. (FINANCIAL_PRODUCTS_SERVICES replaced the old CREDIT value.)
+ */
+export const ALTA_SPECIAL_AD_CATEGORIES = ["HOUSING", "FINANCIAL_PRODUCTS_SERVICES"];
+
 export async function createMetaCampaign(
   creds: MetaCredentials,
   input: { name: string; objective: string; status?: "PAUSED" | "ACTIVE"; specialAdCategories?: string[] }
 ): Promise<{ id: string }> {
   // Mortgage advertising is a regulated category on Meta. Declaring it is
   // mandatory — omitting it gets the ad rejected, or the account flagged.
-  const specialAdCategories = input.specialAdCategories ?? ["HOUSING"];
+  const specialAdCategories = input.specialAdCategories ?? ALTA_SPECIAL_AD_CATEGORIES;
   return graphRequest<{ id: string }>({
     path: `${normalizeAdAccountId(creds.adAccountId)}/campaigns`,
     method: "POST",
@@ -149,6 +156,27 @@ export async function createMetaCampaign(
       ...(specialAdCategories.length > 0 ? { special_ad_category_country: ["US"] } : {}),
       // Budgets live on the ad set, and Meta requires this flag in that case.
       is_adset_budget_sharing_enabled: false,
+    },
+  });
+}
+
+/**
+ * Declare the special ad categories on a campaign that already exists on Meta
+ * (one published before both categories were declared).
+ */
+export async function setMetaCampaignSpecialAdCategories(
+  creds: MetaCredentials,
+  metaCampaignId: string,
+  specialAdCategories: string[] = ALTA_SPECIAL_AD_CATEGORIES
+): Promise<void> {
+  await graphRequest({
+    path: metaCampaignId,
+    method: "POST",
+    accessToken: creds.accessToken,
+    apiVersion: creds.apiVersion,
+    body: {
+      special_ad_categories: specialAdCategories,
+      special_ad_category_country: ["US"],
     },
   });
 }

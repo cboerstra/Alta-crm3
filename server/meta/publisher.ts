@@ -14,6 +14,7 @@ import {
   createMetaAdCreative,
   createMetaAdSet,
   createMetaCampaign,
+  setMetaCampaignSpecialAdCategories,
   getAdVideoStatus,
   uploadAdVideo,
   fetchCampaignInsights,
@@ -265,6 +266,10 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
       }));
       metaCampaignId = created.id;
       await updateAdCampaign(campaignId, { metaCampaignId, metaAdAccountId: creds.adAccountId });
+    } else {
+      // Campaign already on Meta (e.g. a publish that stopped partway):
+      // make sure it carries both special ad categories before ads go under it.
+      await step("Campaign", () => setMetaCampaignSpecialAdCategories(creds, metaCampaignId!));
     }
 
     // ── Ad set ─────────────────────────────────────────────────────────────
