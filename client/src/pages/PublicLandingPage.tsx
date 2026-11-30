@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { useLocation, useParams } from "wouter";
+import { sameOriginUrl, templateBaseUrl } from "@shared/landingHosts";
 import { Loader2, Calendar, Clock } from "lucide-react";
 import { captureAttribution, toSubmitPayload, type Attribution } from "@/lib/attribution";
 import {
@@ -326,7 +327,7 @@ export default function PublicLandingPage() {
       try {
         window.sessionStorage.setItem(`lp:${params.slug}:webinar`, data.webinarId ? "1" : "0");
       } catch { /* storage blocked: the thanks page falls back to neutral wording */ }
-      navigate(`/lp/${params.slug}/thanks`);
+      navigate(sameOriginUrl(`/lp/${params.slug}/thanks`, window.location.origin));
     },
   });
 
@@ -422,7 +423,7 @@ export default function PublicLandingPage() {
   useEffect(() => {
     if (fetchedHtml === null || !htmlContainerRef.current) return;
     const container = htmlContainerRef.current;
-    const baseUrl = new URL((page as any)?.backgroundHtmlUrl || window.location.href, window.location.origin).toString();
+    const baseUrl = templateBaseUrl((page as any)?.backgroundHtmlUrl, document.baseURI);
     const placeholder = '<div id="alta-crm-form-mount"></div>';
     let modified: string;
     if (!formEnabled || htmlBehindCard) {

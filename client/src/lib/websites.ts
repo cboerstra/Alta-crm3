@@ -5,6 +5,7 @@ export type SiteOption = { siteKey: string; name: string; baseUrl: string };
 const FALLBACK: SiteOption[] = [
   { siteKey: "altamortgagecrm", name: "altamortgagecrm.net", baseUrl: "https://altamortgagecrm.net" },
   { siteKey: "freehomesearchutah", name: "freehomesearchutah.com", baseUrl: "https://freehomesearchutah.com" },
+  { siteKey: "altamortgagegroupnet", name: "altamortgagegroup.net", baseUrl: "https://www.altamortgagegroup.net" },
 ];
 
 /** Websites landing pages can be hosted on (Settings → Meta Ads → Websites). */

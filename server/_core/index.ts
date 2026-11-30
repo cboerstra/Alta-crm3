@@ -548,6 +548,9 @@ async function startServer() {
   // Websites in Settings → Websites proxy landing pages to the CRM, so they may load assets and call APIs cross-origin.
   app.use(async (req, res, next) => {
     const origin = req.headers.origin;
+    // The answer depends on the asking site, so browsers must not reuse one
+    // site's cached copy of a script or stylesheet for another.
+    res.vary("Origin");
     let allowed = false;
     if (origin && origin.startsWith("https://")) {
       try { allowed = await isWebsiteOrigin(origin); } catch { allowed = origin === "https://freehomesearchutah.com"; }

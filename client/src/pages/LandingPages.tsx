@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { IntegrateCodeDialog } from "@/components/IntegrateCodeDialog";
 import { useWebsites } from "@/lib/websites";
+import { HOMEBUYER_QUIZ_TEMPLATE_KEY, quizAvailableOn } from "@shared/landingHosts";
 
 const ALL_FORM_FIELDS = [
   { key: "firstName", label: "First Name", required: true },
@@ -273,6 +274,20 @@ export default function LandingPages() {
       setShowCreate(false);
       resetForm();
       refetch();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  // The Homebuyer Quiz is offered in Create Page for the websites it runs on.
+  const { data: templateList, isLoading: templatesLoading } = trpc.templates.list.useQuery(undefined, { enabled: showCreate });
+  const quizTemplate = templateList?.find((t: any) => t.key === HOMEBUYER_QUIZ_TEMPLATE_KEY);
+  const createQuizPage = trpc.templates.createLandingPage.useMutation({
+    onSuccess: (res) => {
+      toast.success(`Homebuyer Quiz page created at ${websites.origin(form.hostSite)}/lp/${res.slug}`);
+      refetch();
+      setShowCreate(false);
+      resetForm();
+      if (res.page) openEdit(res.page);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -744,6 +759,18 @@ export default function LandingPages() {
                     {form.pageType === "prospective_mortgage" ? "Prosp. Mortgage" : form.pageType === "past_mortgage" ? "Past Mortgage" : form.pageType === "prospective_re_client" ? "Prosp. RE Client" : "RE Agent"}
                   </Badge>
                 </div>
+                {/* Host site selector: chosen first, since it decides which templates are offered */}
+                <div>
+                  <Label className="text-xs text-muted-foreground mb-1.5 block">Which website will this page be on?</Label>
+                  <Select value={form.hostSite} onValueChange={(v: any) => setForm(prev => ({ ...prev, hostSite: v }))}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {websites.sites.map((w) => <SelectItem key={w.siteKey} value={w.siteKey}>{w.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <p className="text-sm text-muted-foreground">What's the purpose of this page?</p>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -768,19 +795,31 @@ export default function LandingPages() {
                     <p className="font-semibold text-sm">Advertising / Lead Capture</p>
                     <p className="text-xs text-muted-foreground mt-1">General lead capture from ads, social media, or direct outreach</p>
                   </button>
-                </div>
-
-                {/* Host site selector */}
-                <div className="pt-2">
-                  <Label className="text-xs text-muted-foreground mb-1.5 block">Host site (auto-suggested)</Label>
-                  <Select value={form.hostSite} onValueChange={(v: any) => setForm(prev => ({ ...prev, hostSite: v }))}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {websites.sites.map((w) => <SelectItem key={w.siteKey} value={w.siteKey}>{w.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  {quizAvailableOn(form.hostSite) && (
+                    <button
+                      disabled={!quizTemplate || createQuizPage.isPending}
+                      onClick={() => {
+                        if (!quizTemplate) return;
+                        createQuizPage.mutate({
+                          templateId: quizTemplate.id,
+                          title: "Homebuyer Quiz",
+                          hostSite: form.hostSite,
+                          pageType: form.pageType,
+                        });
+                      }}
+                      className="p-4 rounded-lg border-2 text-left transition-all hover:border-brand-green hover:shadow-md border-muted disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <span className="text-2xl block mb-2">📝</span>
+                      <p className="font-semibold text-sm">Homebuyer Quiz</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {!quizTemplate
+                          ? (templatesLoading ? "Loading the quiz template…" : "The quiz template isn't available yet.")
+                          : createQuizPage.isPending
+                            ? "Creating the quiz page…"
+                            : `10-question quiz with the $500 reward; the form appears once they pass. On ${websites.label(form.hostSite)}.`}
+                      </p>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

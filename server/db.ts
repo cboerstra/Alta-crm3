@@ -2067,7 +2067,7 @@ export async function runAutoMigrations(): Promise<void> {
   // Landing pages may be hosted on any website in the websites table, not two fixed ones.
   try {
     await (db as any).execute("ALTER TABLE `landing_pages` MODIFY COLUMN `hostSite` VARCHAR(64) NOT NULL DEFAULT 'altamortgagecrm'");
-    await (db as any).execute("INSERT IGNORE INTO websites (siteKey, name, baseUrl) VALUES ('altamortgagecrm', 'altamortgagecrm.net', 'https://altamortgagecrm.net'), ('freehomesearchutah', 'freehomesearchutah.com', 'https://freehomesearchutah.com')");
+    await (db as any).execute("INSERT IGNORE INTO websites (siteKey, name, baseUrl) VALUES ('altamortgagecrm', 'altamortgagecrm.net', 'https://altamortgagecrm.net'), ('freehomesearchutah', 'freehomesearchutah.com', 'https://freehomesearchutah.com'), ('altamortgagegroupnet', 'altamortgagegroup.net', 'https://www.altamortgagegroup.net')");
   } catch (err) {
     console.error("[Auto-Migration] websites:", err instanceof Error ? err.message : String(err));
   }
