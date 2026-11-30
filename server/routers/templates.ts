@@ -11,6 +11,7 @@ import {
 import { createLandingPage, getLandingPageBySlug, getLandingPageById } from "../db";
 import { nanoid } from "nanoid";
 import { templateFormEmbedded } from "../marketingTemplates";
+import { CRM_SITE_KEY, listWebsites } from "../websites";
 
 const categoryEnum = z.enum(["home_value", "grant", "purchase", "refinance", "webinar", "general"]);
 
@@ -127,6 +128,9 @@ export const templatesRouter = router({
       templateId: z.number(),
       title: z.string().min(1),
       slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+      /** websites.siteKey of the domain the page is served on; the CRM's own when omitted. */
+      hostSite: z.string().min(1).max(64).optional(),
+      pageType: z.enum(["re_agent", "past_mortgage", "prospective_mortgage", "prospective_re_client"]).optional(),
       campaignId: z.number().nullable().optional(),
       webinarId: z.number().nullable().optional(),
       /** Values for the template's {{tokens}}, e.g. { city: "Ogden", grantAmount: "$15,000" } */
@@ -140,6 +144,12 @@ export const templatesRouter = router({
     .mutation(async ({ input, ctx }) => {
       const template = await getTemplateById(input.templateId);
       if (!template) throw new TRPCError({ code: "NOT_FOUND", message: "Template not found" });
+      if (input.hostSite && input.hostSite !== CRM_SITE_KEY) {
+        const sites = await listWebsites(true);
+        if (!sites.some((w) => w.siteKey === input.hostSite)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That website isn't in Settings → Websites" });
+        }
+      }
 
       const slug = input.slug ? await uniqueSlug(input.slug) : await uniqueSlug(input.title);
       const tokens = input.tokens ?? {};
@@ -147,6 +157,8 @@ export const templatesRouter = router({
       const id = await createLandingPage({
         title: input.title,
         slug,
+        hostSite: input.hostSite ?? CRM_SITE_KEY,
+        ...(input.pageType ? { pageType: input.pageType } : {}),
         headline: fillTokens(template.headline, tokens),
         subheadline: fillTokens(template.subheadline, tokens),
         bodyText: fillTokens(template.bodyText, tokens),
