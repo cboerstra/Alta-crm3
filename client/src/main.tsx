@@ -60,3 +60,12 @@ createRoot(document.getElementById("root")!).render(
     </QueryClientProvider>
   </trpc.Provider>
 );
+
+// Register the service worker so the CRM can be installed on iPhone/Android
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(err =>
+      console.warn("[SW] registration failed", err)
+    );
+  });
+}

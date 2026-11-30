@@ -203,3 +203,9 @@
 ::-webkit-scrollbar-thumb:hover {
   background: oklch(0.45 0.14 155 / 0.4);
 }
+
+/* iPhone home-screen app: no tap flash, no rubber-band overscroll, 16px inputs to stop iOS auto-zoom */
+@media (max-width: 767px) {
+  html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  input, select, textarea { font-size: 16px !important; }
+}
