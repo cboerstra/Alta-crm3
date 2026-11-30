@@ -27,6 +27,7 @@ const ALL_FORM_FIELDS = [
   { key: "phone", label: "Phone Number", required: false },
   { key: "sessionSelect", label: "Seminar Date Selection", required: false },
   { key: "optIn", label: "Opt-In Consent Checkbox", required: false },
+  { key: "requireConsent", label: "Require consent boxes (and phone) to submit", required: false },
 ];
 
 type FormState = {

@@ -10,6 +10,7 @@ import {
 } from "../marketingDb";
 import { createLandingPage, getLandingPageBySlug, getLandingPageById } from "../db";
 import { nanoid } from "nanoid";
+import { templateFormEmbedded } from "../marketingTemplates";
 
 const categoryEnum = z.enum(["home_value", "grant", "purchase", "refinance", "webinar", "general"]);
 
@@ -157,6 +158,7 @@ export const templatesRouter = router({
         accentColor: template.accentColor ?? undefined,
         textColor: template.textColor ?? undefined,
         backgroundHtmlUrl: template.backgroundHtmlUrl ?? undefined,
+        formEmbedded: templateFormEmbedded(template.key),
         artworkUrl: template.artworkUrl ?? undefined,
         enabledFields: (template.enabledFields ?? ["firstName", "lastName", "email", "phone"]) as any,
         confirmationEmailSubject: fillTokens(template.confirmationEmailSubject, tokens),

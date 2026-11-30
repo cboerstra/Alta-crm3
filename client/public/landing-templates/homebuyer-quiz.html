@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<title>Homebuyer Quiz | Alta Mortgage Group</title>
+<meta name="description" content="Take the 10-question homebuyer quiz from Alta Mortgage Group. Score 8 or more and earn a $500 gift card to Home Depot upon closed loan with Scott Boerstra." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+  /* Alta Mortgage Group brand colors, from altamortgagegroup.net */
+  :root{
+    --bg:#FBFBF9; --surface:#ffffff; --surface2:#F3F5F2; --ink:#11161F; --muted:#5D646F; --line:#DCE4DE;
+    --brand:#004B1B; --brand2:#006A2F; --brand3:#00884B; --brand-deep:#00220D;
+    --gold:#C79E41; --gold-light:#E2BF76; --gold-ink:#7E5E14; --gold-soft:#FAF3E2;
+    --ok:#0E7A3D; --ok-soft:#E5F3EA; --bad:#B42318; --bad-soft:#FDECEA;
+    --on-brand:#ffffff; --mint:#EEF7F1; --mint2:#DDF0E4; --mint-line:#BFE0CB; --radius:18px;
+    --shadow:0 12px 32px rgba(0,75,27,.10);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+  a{color:inherit}
+  button,input{font:inherit}
+  button,[role="button"]{min-height:44px}
+  svg.i{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .serif{font-family:Lora,Georgia,serif}
+
+  /* Top bar */
+  .topbar{background:var(--surface);border-bottom:1px solid var(--line)}
+  .topbar-inner{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding:10px 0}
+  .brandmark{display:flex;align-items:center;gap:12px;text-decoration:none}
+  .brandmark img{height:56px;width:auto;display:block}
+  .foot-top img,.cert-logo{height:auto}
+  .brandmark span{font-size:.9rem;color:var(--muted);line-height:1.3}
+  .brandmark strong{color:var(--ink);display:block;font-size:1rem}
+  .call{display:inline-flex;align-items:center;gap:8px;background:var(--brand2);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:10px 18px}
+  .call:hover{background:var(--brand3)}
+
+  /* Hero */
+  .hero{position:relative;background:linear-gradient(180deg,var(--mint),var(--bg));padding:34px 0 0;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:32px;align-items:center;position:relative;z-index:1}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--gold-soft);color:var(--gold-ink);border:1px solid var(--gold-light);font-weight:800;font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;padding:7px 13px;border-radius:999px}
+  .eyebrow svg.i{width:16px;height:16px}
+  h1{font-family:Lora,Georgia,serif;font-weight:700;font-size:clamp(2.1rem,4.8vw,3.3rem);line-height:1.08;margin:16px 0 12px;color:var(--brand)}
+  h1 em{font-style:normal;color:var(--gold);white-space:nowrap}
+  .lead{font-size:1.12rem;color:var(--muted);margin:0 0 20px;max-width:35rem}
+  .reward-box{background:var(--surface);border:1.5px solid var(--gold);border-radius:16px;padding:14px 16px;display:flex;gap:16px;align-items:center;box-shadow:var(--shadow)}
+  .reward-box .gc{flex:0 0 132px}
+  .reward-box p{margin:0;color:var(--muted);font-size:.97rem}
+  .reward-box p strong{color:var(--ink)}
+  .hero-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .stat{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.92rem;font-weight:700}
+  .stat svg.i{width:18px;height:18px;color:var(--brand2)}
+  .stat span{color:var(--muted);font-weight:500}
+  .hero-art{position:relative}
+  .hero-img{border-radius:22px;overflow:hidden;border:4px solid var(--surface);box-shadow:0 18px 40px rgba(0,34,13,.22)}
+  .hero-img img{width:100%;height:auto;display:block;aspect-ratio:4/3;object-fit:cover;object-position:50% 40%}
+  .hero-badge{position:absolute;left:-14px;bottom:-16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;display:flex;gap:10px;align-items:center;font-weight:800;font-size:.92rem}
+  .hero-badge .dot{width:36px;height:36px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center}
+  .hero-badge small{display:block;font-weight:600;color:var(--muted)}
+  .hero-cta{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .ridge{display:block;width:100%;height:70px;margin-top:34px}
+  .ridge .r1{fill:var(--brand2);opacity:.16}
+  .ridge .r2{fill:var(--brand);opacity:.22}
+  .ridge .r3{fill:var(--bg)}
+
+  .btn{appearance:none;border:0;cursor:pointer;border-radius:12px;padding:13px 22px;font-weight:800;font-size:1rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease, background .15s ease}
+  .btn:active{transform:scale(.98)}
+  .btn-primary{background:var(--brand2);color:#fff}
+  .btn-primary:hover{background:var(--brand3)}
+  .btn-gold{background:var(--gold);color:#11161F}
+  .btn-gold:hover{background:var(--gold-light)}
+  .btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--brand2)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .fine{font-size:.86rem;color:var(--muted)}
+
+  /* Quiz card */
+  .quiz-section{padding:10px 0 10px;scroll-margin-top:12px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;border-top:5px solid var(--brand3)}
+  .card-head{padding:20px 24px 14px;background:var(--mint);border-bottom:1px solid var(--mint-line)}
+  .progress-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.92rem;font-weight:800}
+  .progress-row .qcount{color:var(--muted);font-weight:700}
+  .dots{display:flex;gap:6px;margin:12px 0 4px}
+  .dots span{flex:1;height:8px;border-radius:999px;background:#fff;border:1px solid var(--mint-line)}
+  .dots span.now{background:var(--gold);border-color:var(--gold)}
+  .dots span.ok{background:var(--ok);border-color:var(--ok)}
+  .dots span.no{background:var(--bad);border-color:var(--bad)}
+  .card-body{padding:14px 24px 26px}
+  .topic{display:flex;align-items:center;gap:12px;margin:10px 0 8px}
+  .topic .ico{width:46px;height:46px;border-radius:12px;background:var(--gold-soft);color:var(--gold-ink);display:grid;place-items:center;border:1px solid var(--gold-light)}
+  .topic .ico svg.i{width:26px;height:26px}
+  .topic span{font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brand2)}
+  .qtext{font-size:clamp(1.25rem,2.6vw,1.55rem);font-weight:800;line-height:1.3;margin:0 0 18px;outline:none}
+  .options{display:grid;gap:12px}
+  .opt{display:flex;gap:13px;align-items:flex-start;text-align:left;width:100%;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;color:var(--ink);transition:border-color .15s ease, background .15s ease}
+  .opt:hover{border-color:var(--brand3);background:var(--mint)}
+  .opt .letter{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:var(--mint);border:1px solid var(--mint-line);color:var(--brand2);display:grid;place-items:center;font-weight:800;font-size:.95rem}
+  .opt .otext{padding-top:5px;font-weight:600}
+  .opt.selected{border-color:var(--brand3);background:var(--mint)}
+  .opt.selected .letter{background:var(--brand3);color:#fff;border-color:var(--brand3)}
+  .opt.correct{border-color:var(--ok);background:var(--ok-soft)}
+  .opt.correct .letter{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+  .opt.wrong .letter{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .opt:disabled{cursor:default;opacity:1}
+  .explain{display:none;margin-top:16px;border-radius:12px;padding:14px 16px;font-size:.97rem;gap:12px;align-items:flex-start}
+  .explain.show{display:flex}
+  .explain.good{background:var(--ok-soft);border:1px solid var(--ok)}
+  .explain.bad{background:var(--bad-soft);border:1px solid var(--bad)}
+  .explain .mark{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff}
+  .explain.good .mark{background:var(--ok)} .explain.bad .mark{background:var(--bad)}
+  .explain .mark svg.i{width:18px;height:18px;stroke-width:2.6}
+  .explain strong{display:block;margin-bottom:3px}
+  .nav-row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin-top:22px}
+  .nav-row .spacer{flex:1}
+
+  .intro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+  .intro-item{background:var(--mint);border:1px solid var(--mint-line);border-radius:14px;padding:16px}
+  .intro-item .ico{width:42px;height:42px;border-radius:50%;background:#fff;color:var(--brand3);border:1px solid var(--mint-line);display:grid;place-items:center;margin-bottom:10px}
+  .intro-item b{display:block;font-size:1.05rem;margin-bottom:2px}
+  .intro-item span{font-size:.92rem;color:var(--muted)}
+
+  /* Results */
+  .score-ring{width:150px;height:150px;margin:6px auto 12px;position:relative}
+  .score-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .score-ring .track{stroke:var(--mint2);stroke-width:12;fill:none}
+  .score-ring .val{stroke:var(--gold);stroke-width:12;fill:none;stroke-linecap:round;transition:stroke-dashoffset 1s ease}
+  .score-ring.pass .val{stroke:var(--ok)}
+  .score-ring .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .score-ring b{font-family:Lora,Georgia,serif;font-size:2rem;line-height:1;display:block}
+  .score-ring span{font-size:.84rem;color:var(--muted);font-weight:800}
+  .result-title{font-family:Lora,Georgia,serif;font-weight:700;font-size:2rem;text-align:center;margin:4px 0 8px;line-height:1.15;color:var(--brand)}
+  .result-sub{text-align:center;color:var(--muted);max-width:36rem;margin:0 auto 18px}
+
+  .cert{position:relative;border-radius:18px;padding:26px 22px 22px;text-align:center;margin:18px 0;background:
+      radial-gradient(circle at 50% 0%, var(--gold-soft), var(--surface) 70%);
+    border:2px solid var(--gold);box-shadow:inset 0 0 0 6px var(--surface), inset 0 0 0 7px var(--gold-light)}
+  .cert-logo{height:72px;width:auto;display:block;margin:0 auto 8px}
+  .cert .cert-label{font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-ink)}
+  .cert .gc{width:min(300px,80%);margin:14px auto 6px;display:block}
+  .cert .cert-for{font-weight:800;font-size:1.1rem}
+  .cert p{color:var(--muted);margin:8px auto;max-width:32rem}
+  .code-box{display:inline-flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:var(--surface);border:1.5px dashed var(--brand2);border-radius:12px;padding:10px 14px;margin-top:8px}
+  .code-box code{font-size:1.2rem;font-weight:800;letter-spacing:.1em;color:var(--brand)}
+  .name-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+  .name-row input{flex:1 1 240px;max-width:340px;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);min-height:48px}
+  .cert-name{font-family:Lora,Georgia,serif;font-weight:700;font-size:1.25rem;margin-top:10px;min-height:1.4em;color:var(--brand)}
+  .claim-form{max-width:520px;margin:18px auto 0;text-align:left;background:var(--mint);border:1px solid var(--mint-line);border-radius:14px;padding:18px}
+  .claim-form h3{margin:0 0 4px;font-size:1.1rem;color:var(--brand)}
+  .claim-form .fine{margin:0 0 12px}
+  .claim-form label.f{display:block;font-weight:700;font-size:.92rem;margin:10px 0 4px}
+  .claim-form input[type=text],.claim-form input[type=email],.claim-form input[type=tel]{width:100%;padding:11px 13px;border-radius:10px;border:1.5px solid var(--mint-line);background:#fff;color:var(--ink);min-height:46px}
+  .claim-form input:focus{outline:2px solid var(--brand3);outline-offset:1px;border-color:var(--brand3)}
+  .consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:.88rem;color:var(--muted);line-height:1.45}
+  .consent input{width:20px;height:20px;margin-top:2px;flex:0 0 auto;accent-color:var(--brand3)}
+  .claim-form .btn{width:100%;margin-top:12px}
+  .claim-status{margin:10px 0 0;font-weight:700;font-size:.95rem}
+  .claim-status.ok{color:var(--ok)} .claim-status.err{color:var(--bad)}
+  .claim-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:16px}
+  .review{margin-top:24px;text-align:left}
+  .review h3{margin:0 0 10px;font-size:1.05rem}
+  .review-item{border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;padding:13px 15px;margin-bottom:10px;background:var(--surface)}
+  .review-item.missed{border-left-color:var(--bad)}
+  .review-item .rq{font-weight:700;margin:0 0 4px}
+  .review-item .ra{margin:0;font-size:.94rem;color:var(--muted)}
+  .badge{display:inline-block;font-size:.78rem;font-weight:800;padding:3px 9px;border-radius:999px;margin-bottom:6px}
+  .badge.ok{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok)}
+  .badge.no{background:var(--bad-soft);color:var(--bad);border:1px solid var(--bad)}
+
+  /* Lower sections */
+  .section{padding:34px 0 6px}
+  .section h2{font-family:Lora,Georgia,serif;font-weight:700;font-size:1.8rem;margin:0 0 6px;color:var(--brand)}
+  .section .sub{color:var(--muted);margin:0 0 18px;max-width:42rem}
+  .topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .chip{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:700;font-size:.94rem}
+  .chip svg.i{color:var(--brand3)}
+  .chip{background:var(--mint) !important;border-color:var(--mint-line) !important}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
+  .step{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .step .ico{width:50px;height:50px;border-radius:14px;background:var(--mint);color:var(--brand2);border:1px solid var(--mint-line);display:grid;place-items:center;margin-bottom:12px}
+  .step .ico svg.i{width:26px;height:26px}
+  .step .n{position:absolute;top:16px;right:18px;font-family:Lora,Georgia,serif;font-size:2.2rem;line-height:1;color:var(--gold);opacity:.55}
+  .step h3{margin:0 0 5px;font-size:1.06rem}
+  .step p{margin:0;color:var(--muted);font-size:.95rem}
+  details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-size:1.4rem;color:var(--brand2);font-weight:700}
+  details[open] summary::after{content:"\2212"}
+  details p{color:var(--muted);margin:0 0 14px}
+
+  footer{margin-top:40px;background:var(--brand);color:#E3EEE7}
+  .foot-ridge{display:block;width:100%;height:46px;background:var(--bg)}
+  .foot-ridge path{fill:var(--brand)}
+  .foot{padding:22px 0 30px;display:grid;gap:16px}
+  .foot-top{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+  .foot-top img{height:70px;width:auto;background:#fff;border-radius:10px;padding:6px 10px}
+  .foot strong{color:#fff}
+  .foot a{color:var(--gold-light);font-weight:700}
+  .disclaimer{font-size:.84rem;color:#C2D6C9;border-top:1px solid rgba(255,255,255,.16);padding-top:14px}
+  .hidden{display:none !important}
+
+  /* Pass celebration */
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall 2.6s ease-in forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+
+  @media (max-width:780px){
+    .hero-grid{grid-template-columns:1fr}
+    .hero-art{order:-1}
+    .hero-badge{left:10px;bottom:-14px}
+    .steps,.intro-grid{grid-template-columns:1fr}
+    .card-body,.card-head{padding-left:16px;padding-right:16px}
+    .reward-box{flex-direction:column;align-items:flex-start}
+    .nav-row .btn{flex:1}
+    .brandmark img{height:46px}
+    .brandmark span{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;scroll-behavior:auto !important;animation:none !important}
+    .confetti{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- Icon set (line icons, drawn for this page) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check-doc" viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 3v3h6V3"/><path d="m9 14 2 2 4-4"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/></symbol>
+    <symbol id="i-handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2L15 11"/><path d="M2 11l4-4 3 1 3-2 4 1 6 4"/><path d="M6 7 2 11l7 7a1.4 1.4 0 0 0 2-2"/><path d="M12 6 9 9a1.5 1.5 0 0 0 2 2l2-1"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/><circle cx="12" cy="17" r="1.3"/></symbol>
+    <symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></symbol>
+    <symbol id="i-inspect" viewBox="0 0 24 24"><path d="M3 11 11 4l8 7"/><path d="M5 10v9h5"/><circle cx="16" cy="16" r="3"/><path d="m18.2 18.2 2.8 2.8"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C10 4 6.5 4 6.5 6.2 6.5 8 12 8 12 8zM12 8c2-4 5.5-4 5.5-1.8C17.5 8 12 8 12 8z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  </defs>
+</svg>
+
+<!-- Gift card graphic, reused in the hero and on the certificate -->
+<template id="giftcard-tpl">
+  <svg class="gc" viewBox="0 0 320 200" role="img" aria-label="$500 gift card">
+    <defs>
+      <linearGradient id="gcbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#006A2F"/><stop offset="1" stop-color="#00220D"/></linearGradient>
+      <linearGradient id="gcgold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E2BF76"/><stop offset=".5" stop-color="#C79E41"/><stop offset="1" stop-color="#E2BF76"/></linearGradient>
+    </defs>
+    <rect x="4" y="4" width="312" height="192" rx="18" fill="url(#gcbg)"/>
+    <path d="M4 150 60 98l34 26 48-52 46 44 30-24 48 40 46-30v84a18 18 0 0 1-18 18H22a18 18 0 0 1-18-18z" fill="#ffffff" opacity=".08"/>
+    <path d="M4 168 74 120l40 30 52-44 44 36 36-24 66 46v14a18 18 0 0 1-18 18H22a18 18 0 0 1-18-18z" fill="#ffffff" opacity=".1"/>
+    <rect x="22" y="26" width="42" height="30" rx="6" fill="url(#gcgold)"/>
+    <path d="M22 41h42M43 26v30" stroke="#7E5E14" stroke-width="1.2" opacity=".5"/>
+    <text x="296" y="50" text-anchor="end" font-family="Nunito Sans,Segoe UI,sans-serif" font-size="13" font-weight="800" letter-spacing="2" fill="#E2BF76">GIFT CARD</text>
+    <text x="22" y="122" font-family="Lora,Georgia,serif" font-size="62" font-weight="700" fill="url(#gcgold)">$500</text>
+    <text x="24" y="150" font-family="Nunito Sans,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#ffffff" opacity=".9">For your new-home projects</text>
+    <rect x="4" y="4" width="312" height="192" rx="18" fill="none" stroke="url(#gcgold)" stroke-width="3"/>
+  </svg>
+</template>
+
+<div class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brandmark" href="https://www.altamortgagegroup.net">
+      <img src="homebuyer-quiz/logo.svg" alt="Alta Mortgage Group, NMLS 565137" width="91" height="56" />
+      <span><strong>Scott Boerstra</strong>Equity Real Estate · Alta Mortgage Group</span>
+    </a>
+    <a class="call" href="tel:+18016289400"><svg class="i"><use href="#i-phone"/></svg>Call or text 801-628-9400</a>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow"><svg class="i"><use href="#i-home"/></svg>Homebuyer Quiz</span>
+      <h1>Pass the quiz.<br />Earn <em>$500</em> toward your new home.</h1>
+      <p class="lead">Ten quick questions on the things every first-time buyer should know — pre-approval, down payments, closing costs, and what happens between offer and keys. Learn as you go: every answer comes with a plain-English explanation.</p>
+      <div class="reward-box">
+        <div data-giftcard></div>
+        <p><strong>Your reward for passing:</strong> a $500 gift card to Home Depot upon closed loan. Score <strong>8 out of 10 or better</strong> to pass, then fill in the short claim form with your pass code.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><svg class="i"><use href="#i-clock"/></svg>10 questions <span>· about 3 minutes</span></div>
+        <div class="stat"><svg class="i"><use href="#i-target"/></svg>Pass mark <span>· 8 / 10 (80%)</span></div>
+        <div class="stat"><svg class="i"><use href="#i-repeat"/></svg>Retakes <span>· unlimited</span></div>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#quiz">Start the quiz ↓</a>
+        <span class="fine">No sign-up to start. You only share your details if you pass and claim the reward.</span>
+      </div>
+    </div>
+    <div class="hero-art">
+      <div class="hero-img"><img src="homebuyer-quiz/hero.webp" alt="A smiling couple in front of their new home, holding up a Home Depot gift card" width="1400" height="1045" /></div>
+      <div class="hero-badge"><div class="dot"><svg class="i"><use href="#i-key"/></svg></div><div>From quiz to keys<small>Learn it, pass it, move in</small></div></div>
+    </div>
+  </div>
+  <svg class="ridge" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true">
+    <path class="r1" d="M0 70V38l120-22 110 26 140-34 150 30 120-18 160 28 140-36 150 30 130-16 120 20v104z"/>
+    <path class="r2" d="M0 70V50l160-16 140 22 170-26 160 24 150-14 170 22 160-20 150 16 180-18v50z"/>
+    <path class="r3" d="M0 70V60l240-6 300 8 320-8 300 8 280-4v12z"/>
+  </svg>
+</header>
+
+<main class="wrap">
+
+  <!-- QUIZ -->
+  <section class="quiz-section" id="quiz" aria-label="Homebuyer quiz">
+    <div class="card">
+      <!-- Intro state -->
+      <div id="state-intro">
+        <div class="card-head">
+          <div class="progress-row"><span>Before you start</span><span class="qcount">10 questions</span></div>
+          <div class="dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="card-body">
+          <p class="qtext" style="margin-top:10px">How it works</p>
+          <div class="intro-grid">
+            <div class="intro-item"><div class="ico"><svg class="i"><use href="#i-pencil"/></svg></div><b>1. Answer</b><span>Pick one answer per question. You’ll see the explanation right away, so you learn either way.</span></div>
+            <div class="intro-item"><div class="ico"><svg class="i"><use href="#i-target"/></svg></div><b>2. Pass at 8 / 10</b><span>Get 8 or more correct to pass. Miss the mark? Review your answers and retake it — there’s no limit.</span></div>
+            <div class="intro-item"><div class="ico"><svg class="i"><use href="#i-gift"/></svg></div><b>3. Claim $500</b><span>Passing earns you a $500 gift card to Home Depot upon closed loan. Fill in the claim form with your pass code.</span></div>
+          </div>
+          <p class="fine">This quiz is educational — it isn’t a loan approval, a pre-qualification, or financial advice. Your actual loan options depend on your credit, income, and the home you buy.</p>
+          <div class="nav-row">
+            <span class="spacer"></span>
+            <button class="btn btn-gold" id="btn-start" type="button">Start question 1 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question state -->
+      <div id="state-question" class="hidden">
+        <div class="card-head">
+          <div class="progress-row"><span id="score-so-far">Score: 0 correct</span><span class="qcount" id="q-count">Question 1 of 10</span></div>
+          <div class="dots" id="dots" aria-hidden="true"></div>
+        </div>
+        <div class="card-body">
+          <div class="topic"><div class="ico" id="q-icon"></div><span id="q-topic"></span></div>
+          <p class="qtext" id="q-text" tabindex="-1"></p>
+          <div class="options" id="q-options" role="group" aria-label="Answer choices"></div>
+          <div class="explain" id="q-explain" aria-live="polite"></div>
+          <div class="nav-row">
+            <button class="btn btn-ghost" id="btn-back" type="button">← Back</button>
+            <span class="spacer"></span>
+            <button class="btn btn-primary" id="btn-next" type="button" disabled>Check answer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result state -->
+      <div id="state-result" class="hidden">
+        <div class="card-body" style="padding-top:26px">
+          <div class="score-ring" id="score-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="val" id="ring-val" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+            <div class="center"><div><b id="score-big">0/10</b><span id="score-pct">0%</span></div></div>
+          </div>
+          <h2 class="result-title" id="result-title"></h2>
+          <p class="result-sub" id="result-sub"></p>
+
+          <!-- Pass: certificate -->
+          <div id="pass-block" class="hidden">
+            <div class="cert">
+              <img class="cert-logo" src="homebuyer-quiz/logo.svg" alt="Alta Mortgage Group" width="117" height="72" />
+              <div class="cert-label">Homebuyer Quiz — Passed</div>
+              <div data-giftcard></div>
+              <div class="cert-for">to Home Depot — upon closed loan</div>
+              <p>Keep this pass code and fill in the form below to claim your reward. Your $500 gift card to Home Depot will be waiting at closing.</p>
+              <div class="code-box"><span class="fine" style="font-weight:800">PASS CODE</span><code id="pass-code">FTHB-0000</code>
+                <button class="btn btn-ghost" id="btn-copy" type="button" style="padding:8px 14px;min-height:40px">Copy code</button>
+              </div>
+              <div class="cert-name" id="cert-name-display"></div>
+              <div class="claim-form" id="claim-form-slot">
+                <h3>Claim your reward</h3>
+                <p class="fine">Enter your details, tick both boxes to agree to hear from us by text and email, and submit. Scott will be in touch about next steps.</p>
+                {{alta_form}}
+              </div>
+              <div class="claim-actions">
+                <a class="btn btn-ghost" href="tel:+18016289400"><svg class="i"><use href="#i-phone"/></svg>Questions? Call / text Scott — 801-628-9400</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fail: encouragement -->
+          <div id="fail-block" class="hidden" style="text-align:center">
+            <p class="result-sub" style="margin-bottom:6px">You need 8 out of 10 to pass. Read through the explanations in your review below — they cover exactly what was missed — then take it again. Most people pass on the second try.</p>
+          </div>
+
+          <div class="nav-row" style="justify-content:center">
+            <button class="btn btn-primary" id="btn-retake" type="button"><svg class="i"><use href="#i-repeat"/></svg>Retake the quiz</button>
+            <a class="btn btn-ghost" href="tel:+18016289400">Talk it through with Scott</a>
+          </div>
+
+          <div class="review">
+            <h3>Review your answers</h3>
+            <div id="review-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- What the quiz covers -->
+  <section class="section" aria-label="What the quiz covers">
+    <h2>What you’ll actually learn</h2>
+    <p class="sub">These are the ten things that surprise first-time buyers most — the same things Scott walks every buyer through before they write an offer.</p>
+    <div class="topics" id="topics"></div>
+  </section>
+
+  <!-- Steps -->
+  <section class="section" aria-label="How claiming works">
+    <h2>From quiz to keys</h2>
+    <p class="sub">Passing the quiz is step one. Here’s the rest of the path.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><div class="ico"><svg class="i"><use href="#i-star"/></svg></div><h3>Pass &amp; claim your reward</h3><p>Score 8/10 or better, then fill in the short claim form with your pass code and agree to hear from us by text and email.</p></div>
+      <div class="step"><span class="n">2</span><div class="ico"><svg class="i"><use href="#i-phone"/></svg></div><h3>Call Scott &amp; get pre-approved</h3><p>Call or text 801-628-9400. Scott is your loan officer for the mortgage, and his son — a licensed real estate agent — handles your home search. One family team for the whole purchase.</p></div>
+      <div class="step"><span class="n">3</span><div class="ico"><svg class="i"><use href="#i-key"/></svg></div><h3>Close &amp; collect $500</h3><p>When your loan closes, you receive your $500 gift card to Home Depot — ready for paint, tools, and move-in projects.</p></div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" aria-label="Frequently asked questions">
+    <h2>Questions about the reward</h2>
+    <p class="sub">The short, honest version.</p>
+    <details>
+      <summary>What exactly do I get for passing?</summary>
+      <p>A $500 gift card to Home Depot upon closed loan. Pass the quiz (8/10 or better), fill in the claim form with your pass code, and the gift card is yours when your home loan closes with him.</p>
+    </details>
+    <details>
+      <summary>Do I have to buy a home with Scott to get it?</summary>
+      <p>The gift card is tied to your loan closing with Scott as your loan officer — it’s his thank-you for financing your home with him. On the real estate side, you’ll work with Scott’s son, a licensed real estate agent, so Scott stays focused on your loan.</p>
+    </details>
+    <details>
+      <summary>What if I don’t pass the first time?</summary>
+      <p>Retake it as many times as you like. Every question shows the correct answer and an explanation after you answer, so the review at the end doubles as a study guide.</p>
+    </details>
+    <details>
+      <summary>I owned a home years ago. Do I still count as a first-time buyer?</summary>
+      <p>Often, yes. For many loan and assistance programs, you’re treated as a first-time buyer if you haven’t owned a home in the past 3 years. Scott can check which programs you qualify for.</p>
+    </details>
+    <details>
+      <summary>Does taking the quiz affect my credit or start a loan application?</summary>
+      <p>No. There’s no credit check and no application. Taking the quiz sends nothing anywhere; only if you pass and fill in the claim form do we receive your name, email, phone number and pass code.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <svg class="foot-ridge" viewBox="0 0 1440 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46V30l140-18 120 14 160-24 140 22 130-12 170 20 150-26 140 20 150-10 140 14v36z"/></svg>
+  <div class="wrap foot">
+    <div class="foot-top">
+      <img src="homebuyer-quiz/logo.svg" alt="Alta Mortgage Group, NMLS 565137" width="114" height="70" />
+      <div><strong>Scott Boerstra</strong> — Real Estate Agent &amp; Loan Officer<br />
+      Equity Real Estate · License #5452345-SA00 &nbsp;·&nbsp; Alta Mortgage Group · NMLS #565137<br />
+      Call or text: <a href="tel:+18016289400">801-628-9400</a> &nbsp;·&nbsp; <a href="https://www.altamortgagegroup.net">altamortgagegroup.net</a></div>
+    </div>
+    <div class="disclaimer">Reward terms: Pass the Homebuyer Quiz with a score of 8/10 or higher and present your pass code to Scott Boerstra before starting your loan. To claim the reward, you must also submit the claim form on this page with your name, email, phone number and pass code, and agree to be contacted by Alta Mortgage Group and Scott Boerstra by text message and email. Message and data rates may apply; reply STOP to stop texts at any time. One $500 gift card to Home Depot per closed loan, issued upon closing of a home loan originated through Scott Boerstra / Alta Mortgage Group. The gift card is not cash, is not redeemable before closing, and has no value if the loan does not close. Quiz content is general education only and is not a loan offer, pre-approval, or commitment to lend. All loans are subject to credit and property approval; programs, rates, and terms may change without notice. Home Depot® is a trademark of Home Depot Product Authority, LLC; this promotion is offered by Scott Boerstra and is not sponsored or endorsed by Home Depot.</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var QUESTIONS = [
+    {
+      topic: "Getting started",
+      q: "What does getting pre-approved for a mortgage actually mean?",
+      options: [
+        "A lender has verified your income, assets, and credit — and confirmed how much you can borrow",
+        "A website gave you a rough estimate based only on what you typed in",
+        "You are guaranteed to get any house you make an offer on",
+        "You have already locked in your interest rate for 90 days"
+      ],
+      correct: 0,
+      why: "Pre-approval means a lender has actually checked your documents and credit. Sellers take pre-approved buyers far more seriously than a quick online estimate (that's only a pre-qualification)."
+    },
+    {
+      topic: "Down payment",
+      q: "How much do first-time buyers typically need for a down payment?",
+      options: [
+        "Always 20% — no exceptions",
+        "At least 50% of the price",
+        "As little as 0–3.5%, depending on the loan — 3% conventional, 3.5% FHA, and 0% for eligible VA and USDA loans",
+        "Nothing — down payments were eliminated for first-time buyers"
+      ],
+      correct: 2,
+      why: "The 20% rule is a myth. Many first-time buyers put down 3% or 3.5%, and eligible veterans and rural buyers can put down 0%. A smaller down payment may mean mortgage insurance, but it gets you into a home years sooner."
+    },
+    {
+      topic: "Making an offer",
+      q: "What is earnest money?",
+      options: [
+        "A fee you pay your agent for writing the offer",
+        "A good-faith deposit you put down when your offer is accepted — it’s applied toward your purchase at closing",
+        "The same thing as your down payment",
+        "A penalty you pay if your loan is denied"
+      ],
+      correct: 1,
+      why: "Earnest money shows the seller you're serious. It's held in escrow after your offer is accepted and credited back to you at closing as part of your funds to close — it's not an extra fee."
+    },
+    {
+      topic: "Closing costs",
+      q: "On top of your down payment, how much should you budget for closing costs?",
+      options: [
+        "Nothing — the seller always pays them",
+        "A flat $500",
+        "About 10–15% of the purchase price",
+        "Roughly 2–5% of the purchase price"
+      ],
+      correct: 3,
+      why: "Closing costs — lender fees, title, escrow, prepaid taxes and insurance — typically run 2–5% of the price. Sometimes the seller or lender can help cover part of them, but plan for them from the start."
+    },
+    {
+      topic: "Mortgage insurance",
+      q: "What is PMI (private mortgage insurance)?",
+      options: [
+        "Insurance that pays off your mortgage if you lose your job",
+        "Insurance that protects the lender when a conventional buyer puts down less than 20% — and it can usually be removed once you reach 20% equity",
+        "A type of homeowners insurance for fire damage",
+        "A penalty for paying your loan off early"
+      ],
+      correct: 1,
+      why: "PMI protects the lender, not you, and it's what makes low-down-payment conventional loans possible. On most conventional loans it drops off once you build 20% equity — it's not forever."
+    },
+    {
+      topic: "Credit",
+      q: "Which of these helps your credit score the most when preparing to buy?",
+      options: [
+        "Opening several new credit cards right before applying",
+        "Closing all your old credit cards at once",
+        "Paying every bill on time and keeping credit card balances low",
+        "Taking out a car loan to show you can handle payments"
+      ],
+      correct: 2,
+      why: "Payment history and low balances are the biggest score drivers. Avoid opening new accounts or making big purchases right before buying — your lender will notice, and it can delay your loan."
+    },
+    {
+      topic: "Interest rates",
+      q: "What’s the difference between a fixed-rate and an adjustable-rate mortgage (ARM)?",
+      options: [
+        "A fixed rate never changes for the life of the loan; an ARM rate can move up or down after an initial period",
+        "Fixed rates are only for first-time buyers",
+        "An ARM always ends up cheaper over 30 years",
+        "There’s no real difference — it’s just marketing"
+      ],
+      correct: 0,
+      why: "With a fixed rate, your principal and interest payment stays the same for the whole loan. An ARM starts with a set rate for a few years, then adjusts with the market — lower at first, but with payment risk later."
+    },
+    {
+      topic: "Inspections",
+      q: "Why do buyers get a home inspection?",
+      options: [
+        "It’s required before you can tour the home",
+        "It sets the official value the lender will use",
+        "It guarantees the home will never need repairs",
+        "A licensed inspector checks the home’s condition — roof, plumbing, electrical, foundation — so you know what you’re buying before you commit"
+      ],
+      correct: 3,
+      why: "An inspection (different from the lender's appraisal, which sets value) reveals the home's condition while you can still negotiate repairs or walk away. Skipping it to 'win' a bidding war is one of the riskiest moves a buyer can make."
+    },
+    {
+      topic: "Monthly payment",
+      q: "Your monthly mortgage payment usually includes an “escrow” amount. What is it for?",
+      options: [
+        "A tip for your real estate agent, paid monthly",
+        "Money set aside each month to pay your property taxes and homeowners insurance when they come due",
+        "Extra principal to pay the loan off faster",
+        "Your HOA dues"
+      ],
+      correct: 1,
+      why: "Most lenders collect a little extra each month into an escrow account and pay your property taxes and insurance bills from it. That's why your total payment is more than just principal and interest."
+    },
+    {
+      topic: "First-time buyer status",
+      q: "Who counts as a “first-time homebuyer” for many loan and assistance programs?",
+      options: [
+        "Only someone who has never owned any property in their life",
+        "Anyone under 30 years old",
+        "Someone who hasn’t owned a home in the past 3 years",
+        "Anyone buying a newly built home"
+      ],
+      correct: 2,
+      why: "Surprise: you don't have to be a true first-timer. Many programs — including down payment assistance — count you as a first-time buyer if you haven't owned a home in the last 3 years."
+    }
+  ];
+  var ICONS = ['i-check-doc','i-coins','i-handshake','i-receipt','i-shield','i-gauge','i-percent','i-inspect','i-calendar','i-key'];
+  var CHIPS = ['Pre-approval vs. pre-qualification','Low down payment options','Earnest money','Closing costs (2–5%)','Private mortgage insurance (PMI)','Credit scores','Fixed vs. adjustable rates','Home inspections','Escrow for taxes & insurance','Who counts as “first-time”'];
+
+  function icon(id){ return '<svg class="i"><use href="#' + id + '"/></svg>'; }
+
+  // Gift card graphic in each placeholder
+  var tpl = document.getElementById('giftcard-tpl');
+  document.querySelectorAll('[data-giftcard]').forEach(function(el){
+    el.replaceWith(tpl.content.cloneNode(true));
+  });
+
+  // Topic chips
+  var topicsEl = document.getElementById('topics');
+  CHIPS.forEach(function(t, i){
+    var c = document.createElement('span'); c.className = 'chip';
+    c.innerHTML = icon(ICONS[i]) + '<span></span>';
+    c.lastChild.textContent = t;
+    topicsEl.appendChild(c);
+  });
+
+  var PASS_MARK = 8;
+  var idx = 0, score = 0, selected = -1, checked = false;
+  var answers = [];
+
+  var elIntro = document.getElementById('state-intro');
+  var elQuestion = document.getElementById('state-question');
+  var elResult = document.getElementById('state-result');
+  var elTopic = document.getElementById('q-topic');
+  var elIcon = document.getElementById('q-icon');
+  var elText = document.getElementById('q-text');
+  var elOptions = document.getElementById('q-options');
+  var elExplain = document.getElementById('q-explain');
+  var elCount = document.getElementById('q-count');
+  var elScoreSoFar = document.getElementById('score-so-far');
+  var elDots = document.getElementById('dots');
+  var btnBack = document.getElementById('btn-back');
+  var btnNext = document.getElementById('btn-next');
+  var letters = ['A','B','C','D'];
+
+  function show(state){
+    elIntro.classList.toggle('hidden', state !== 'intro');
+    elQuestion.classList.toggle('hidden', state !== 'question');
+    elResult.classList.toggle('hidden', state !== 'result');
+  }
+
+  function renderDots(){
+    elDots.innerHTML = '';
+    QUESTIONS.forEach(function(item, i){
+      var d = document.createElement('span');
+      if (answers[i]) d.className = answers[i].picked === item.correct ? 'ok' : 'no';
+      else if (i === idx) d.className = 'now';
+      elDots.appendChild(d);
+    });
+  }
+
+  function renderQuestion(){
+    var item = QUESTIONS[idx];
+    selected = answers[idx] ? answers[idx].picked : -1;
+    checked = !!answers[idx];
+    elTopic.textContent = 'Topic · ' + item.topic;
+    elIcon.innerHTML = icon(ICONS[idx]);
+    elText.textContent = item.q;
+    elCount.textContent = 'Question ' + (idx + 1) + ' of ' + QUESTIONS.length;
+    elScoreSoFar.textContent = 'Score: ' + score + ' correct';
+    renderDots();
+    elOptions.innerHTML = '';
+    item.options.forEach(function(opt, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      b.innerHTML = '<span class="letter">' + letters[i] + '</span><span class="otext"></span>';
+      b.querySelector('.otext').textContent = opt;
+      b.setAttribute('aria-pressed', selected === i ? 'true' : 'false');
+      if (checked){
+        b.disabled = true;
+        if (i === item.correct) b.classList.add('correct');
+        else if (i === selected) b.classList.add('wrong');
+      } else if (i === selected){
+        b.classList.add('selected');
+      }
+      b.addEventListener('click', function(){
+        if (checked) return;
+        selected = i;
+        elOptions.querySelectorAll('.opt').forEach(function(o, j){
+          o.classList.toggle('selected', j === i);
+          o.setAttribute('aria-pressed', j === i ? 'true' : 'false');
+        });
+        btnNext.disabled = false;
+      });
+      elOptions.appendChild(b);
+    });
+    if (checked){
+      showExplanation(item, selected === item.correct);
+      btnNext.textContent = idx === QUESTIONS.length - 1 ? 'See my results →' : 'Next question →';
+      btnNext.disabled = false;
+    } else {
+      elExplain.className = 'explain';
+      elExplain.innerHTML = '';
+      btnNext.textContent = 'Check answer';
+      btnNext.disabled = selected < 0;
+    }
+    btnBack.disabled = idx === 0;
+  }
+
+  function showExplanation(item, wasRight){
+    elExplain.className = 'explain show ' + (wasRight ? 'good' : 'bad');
+    elExplain.innerHTML = '<div class="mark">' + icon(wasRight ? 'i-ok' : 'i-x') + '</div><div></div>';
+    var box = elExplain.lastChild;
+    var strong = document.createElement('strong');
+    strong.textContent = wasRight ? 'Correct!' : 'Not quite — the correct answer is ' + letters[item.correct] + '.';
+    var p = document.createElement('span');
+    p.textContent = item.why;
+    box.appendChild(strong);
+    box.appendChild(p);
+  }
+
+  function makeCode(){
+    var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    var s = '';
+    for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+    return 'FTHB-' + s;
+  }
+
+  function celebrate(){
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var box = document.createElement('div'); box.className = 'confetti';
+    var colors = ['#C79E41','#E2BF76','#006A2F','#00884B','#004B1B'];
+    for (var i = 0; i < 70; i++){
+      var c = document.createElement('i');
+      c.style.left = Math.random() * 100 + '%';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = (Math.random() * .8) + 's';
+      c.style.animationDuration = (2 + Math.random() * 1.4) + 's';
+      box.appendChild(c);
+    }
+    document.body.appendChild(box);
+    setTimeout(function(){ box.remove(); }, 4200);
+  }
+
+  function renderResults(){
+    var pct = Math.round((score / QUESTIONS.length) * 100);
+    var passed = score >= PASS_MARK;
+    var ring = document.getElementById('score-ring');
+    ring.classList.toggle('pass', passed);
+    var val = document.getElementById('ring-val');
+    val.style.strokeDashoffset = 326.7;
+    document.getElementById('score-big').textContent = score + '/' + QUESTIONS.length;
+    document.getElementById('score-pct').textContent = pct + '%';
+    document.getElementById('result-title').textContent = passed ? 'You passed! 🎉' : 'So close — ' + (PASS_MARK - score) + ' more to pass';
+    document.getElementById('result-sub').textContent = passed
+      ? 'You scored ' + score + ' out of ' + QUESTIONS.length + '. You know the essentials — and you’ve earned your reward.'
+      : 'You scored ' + score + ' out of ' + QUESTIONS.length + ' and the pass mark is ' + PASS_MARK + '. Your review below explains every miss.';
+    document.getElementById('pass-block').classList.toggle('hidden', !passed);
+    document.getElementById('fail-block').classList.toggle('hidden', passed);
+    if (passed){
+      var code = makeCode();
+      document.getElementById('pass-code').textContent = code;
+    }
+    var list = document.getElementById('review-list');
+    list.innerHTML = '';
+    QUESTIONS.forEach(function(item, i){
+      var a = answers[i];
+      var right = a && a.picked === item.correct;
+      var div = document.createElement('div');
+      div.className = 'review-item' + (right ? '' : ' missed');
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + (right ? 'ok' : 'no');
+      badge.textContent = right ? '✓ Correct' : '✗ Missed';
+      var rq = document.createElement('p'); rq.className = 'rq'; rq.textContent = (i + 1) + '. ' + item.q;
+      var ra = document.createElement('p'); ra.className = 'ra';
+      ra.textContent = 'Correct answer: ' + item.options[item.correct] + (a && !right ? '  ·  You picked: ' + item.options[a.picked] : '');
+      var rw = document.createElement('p'); rw.className = 'ra'; rw.textContent = item.why;
+      div.appendChild(badge); div.appendChild(rq); div.appendChild(ra); div.appendChild(rw);
+      list.appendChild(div);
+    });
+    show('result');
+    elResult.scrollIntoView({behavior:'smooth', block:'start'});
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      val.style.strokeDashoffset = 326.7 * (1 - pct / 100);
+    }); });
+    if (passed) celebrate();
+  }
+
+  document.getElementById('btn-start').addEventListener('click', function(){
+    idx = 0; show('question'); renderQuestion();
+    document.getElementById('quiz').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  btnBack.addEventListener('click', function(){
+    if (idx > 0){ idx--; renderQuestion(); }
+  });
+
+  btnNext.addEventListener('click', function(){
+    if (!checked){
+      if (selected < 0) return;
+      var item = QUESTIONS[idx];
+      answers[idx] = {picked: selected, correct: item.correct};
+      if (selected === item.correct) score++;
+      checked = true;
+      renderQuestion();
+      elExplain.scrollIntoView({behavior:'smooth', block:'nearest'});
+    } else {
+      if (idx === QUESTIONS.length - 1){ renderResults(); }
+      else { idx++; renderQuestion(); elText.focus({preventScroll:true}); }
+    }
+  });
+
+  document.getElementById('btn-retake').addEventListener('click', function(){
+    idx = 0; score = 0; selected = -1; checked = false; answers = [];
+    document.getElementById('cert-name-display').textContent = '';
+    show('question'); renderQuestion();
+    document.getElementById('quiz').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  document.getElementById('btn-copy').addEventListener('click', function(){
+    var code = document.getElementById('pass-code').textContent;
+    var btn = this;
+    function done(){ btn.textContent = 'Copied ✓'; setTimeout(function(){ btn.textContent = 'Copy code'; }, 2000); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done).catch(done);
+    } else { done(); }
+  });
+
+})();
+</script>
+</body>
+</html>

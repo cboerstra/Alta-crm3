@@ -13,6 +13,7 @@ import {
   initPixel, trackPageView, trackConversion,
   detectPixelInMarkup, adoptExternalPixel, pageViewEventId,
 } from "@/lib/metaPixel";
+import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
 
 const TEMPLATE_HEAD_ATTR = "data-alta-template-head";
 const EMBEDDED_FORM_CLASS = "alta-crm-embedded-form";
@@ -509,7 +510,8 @@ export default function PublicLandingPage() {
   };
 
   const isFormValid = form.firstName && form.lastName && form.email &&
-    (!showField("sessionSelect") || !sessions.length || selectedSessionId);
+    (!showField("sessionSelect") || !sessions.length || selectedSessionId) &&
+    consentSatisfied(page as ConsentPage, { smsConsent, contactOptIn, phone: form.phone });
 
   const embeddedTextStyle = formEmbedded
     ? {
