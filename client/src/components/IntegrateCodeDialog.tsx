@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Loader2, AlertTriangle, CheckCircle2, Download } from "lucide-react";
 import { toast } from "sonner";
+import { hasSmartImportPlaceholder } from "@shared/embeddedForm";
 import {
   applyIntegration,
   detectForms,
@@ -205,10 +206,19 @@ export function IntegrateCodeDialog({
           {!loading && detection && detection.forms.length === 0 && (
             <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-sm">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-              <div>
-                No <code>&lt;form&gt;</code> element was found in the uploaded HTML. The integrator
-                needs a form tag to wire up submissions. Add one in your source and re-upload.
-              </div>
+              {sourceHtml && hasSmartImportPlaceholder(sourceHtml) ? (
+                <div>
+                  Smart HTML Import already replaced this page's form with the CRM lead form, so
+                  there is no form of your own left to wire. To keep your own form, choose your
+                  original HTML file again and click Integrate Code before saving. Otherwise the
+                  CRM lead form will collect leads as it is.
+                </div>
+              ) : (
+                <div>
+                  No <code>&lt;form&gt;</code> element was found in the uploaded HTML. The integrator
+                  needs a form tag to wire up submissions. Add one in your source and re-upload.
+                </div>
+              )}
             </div>
           )}
 

@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { useLocation, useParams } from "wouter";
 import { sameOriginUrl, templateBaseUrl } from "@shared/landingHosts";
+import { placeFormMount } from "@shared/embeddedForm";
 import { Loader2, Calendar, Clock } from "lucide-react";
 import { captureAttribution, toSubmitPayload, type Attribution } from "@/lib/attribution";
 import {
@@ -424,18 +425,9 @@ export default function PublicLandingPage() {
     if (fetchedHtml === null || !htmlContainerRef.current) return;
     const container = htmlContainerRef.current;
     const baseUrl = templateBaseUrl((page as any)?.backgroundHtmlUrl, document.baseURI);
-    const placeholder = '<div id="alta-crm-form-mount"></div>';
-    let modified: string;
-    if (!formEnabled || htmlBehindCard) {
-      // No form inside the HTML (it is off, or it floats above the page as a
-      // card): publish the HTML as uploaded, dropping any placeholder.
-      modified = fetchedHtml.replace(/\{\{alta_form\}\}/g, "");
-    } else {
-      modified = fetchedHtml.includes("{{alta_form}}")
-        ? fetchedHtml.replace(/\{\{alta_form\}\}/g, placeholder)
-        : fetchedHtml.replace(/<\/body>/i, `${placeholder}</body>`);
-      if (!modified.includes(placeholder)) modified += placeholder;
-    }
+    // No CRM form when it is off, floats above the page as a card, or the page
+    // has its own form wired by Integrate Code.
+    let modified = placeFormMount(fetchedHtml, { formEnabled, htmlBehindCard });
 
     // Replace {{alta_logo}} with actual logo img tags from the media library
     const logoHtml = foregroundLogos.map(item =>
