@@ -331,6 +331,9 @@ export default function LandingPages() {
 
   const [pendingArtworkFile, setPendingArtworkFile] = useState<File | null>(null);
   const [pendingHtmlFile, setPendingHtmlFile] = useState<File | null>(null);
+  // The HTML as chosen, before Smart HTML Import swaps its form for the CRM
+  // placeholder. Integrate Code reads this one, so it can still see the form.
+  const [originalHtmlFile, setOriginalHtmlFile] = useState<File | null>(null);
   const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
   const [savingMedia, setSavingMedia] = useState(false);
 
@@ -460,6 +463,7 @@ export default function LandingPages() {
     setPdfName(null);
     setPendingArtworkFile(null);
     setPendingHtmlFile(null);
+    setOriginalHtmlFile(null);
     setPendingPdfFile(null);
     setTouched({});
     setSubmitAttempted(false);
@@ -492,6 +496,7 @@ export default function LandingPages() {
     });
     setArtworkPreview(page.artworkUrl || null);
     setBackgroundHtmlPreview((page as any).backgroundHtmlUrl || null);
+    setOriginalHtmlFile(null);
     setArtworkPosition(page.artworkPosition || "center");
     setBgOverlayOpacity(page.bgOverlayOpacity != null ? Number(page.bgOverlayOpacity) : 0.5);
     setLogoSize((page as any).logoSize != null ? Number((page as any).logoSize) : 64);
@@ -541,6 +546,7 @@ export default function LandingPages() {
     const { file: preparedFile, changed } = form.formEnabled
       ? await prepareHtmlFileForLandingPage(file)
       : { file, changed: false };
+    setOriginalHtmlFile(file);
     const previewUrl = URL.createObjectURL(preparedFile);
     setBackgroundHtmlPreview(previewUrl);
     setFormEmbedded(true);
@@ -1651,6 +1657,7 @@ export default function LandingPages() {
                             onClick={() => {
                               setBackgroundHtmlPreview(null);
                               setPendingHtmlFile(null);
+                              setOriginalHtmlFile(null);
                               if (editId) {
                                 updateArtworkMutation.mutate({ id: editId, backgroundHtmlUrl: null });
                               }
@@ -1942,10 +1949,11 @@ export default function LandingPages() {
         open={showIntegrate}
         onOpenChange={setShowIntegrate}
         htmlUrl={backgroundHtmlPreview}
-        pendingFile={pendingHtmlFile}
+        pendingFile={originalHtmlFile ?? pendingHtmlFile}
         defaultSource={form.sourceTag || "website_form"}
         onApply={async (blob, filename) => {
           const file = new File([blob], filename, { type: "text/html" });
+          setOriginalHtmlFile(file);
           if (editId) {
             setUploading(true);
             try {
