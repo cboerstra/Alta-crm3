@@ -14,6 +14,7 @@ import { serveStatic, setupVite } from "./vite";
 import { processPendingReminders } from "../emailService";
 import { processPendingSmsReminders } from "../smsReminderService";
 import { securityHeaders, sandboxUploads, rateLimit, requireSession } from "./security";
+import { websiteCors } from "./websiteCors";
 import { registerWebsiteLeadRoute } from "../websiteLeads";
 import { registerDocumentDownloadRoute, registerMismoDownloadRoute } from "../websiteStaffApi";
 import { getIntegration, createSmsMessage, logActivity, getLeads, updateLead, migrateDefaultSmsTemplates, runAutoMigrations } from "../db";
@@ -233,8 +234,10 @@ async function startServer() {
     console.log(`[Upload] Created uploads directory: ${uploadsDir}`);
   }
 
-  // Serve uploaded files as static assets under /uploads/*
-  app.use("/uploads", sandboxUploads, express.static(uploadsDir, {
+  // Serve uploaded files as static assets under /uploads/*. Websites need to
+  // read them too: a landing page proxied to one of them fetches its uploaded HTML.
+  const allowWebsites = websiteCors(isWebsiteOrigin);
+  app.use("/uploads", allowWebsites, sandboxUploads, express.static(uploadsDir, {
     maxAge: "7d",
     etag: true,
   }));
@@ -546,24 +549,7 @@ async function startServer() {
   });
 
   // Websites in Settings → Websites proxy landing pages to the CRM, so they may load assets and call APIs cross-origin.
-  app.use(async (req, res, next) => {
-    const origin = req.headers.origin;
-    // The answer depends on the asking site, so browsers must not reuse one
-    // site's cached copy of a script or stylesheet for another.
-    res.vary("Origin");
-    let allowed = false;
-    if (origin && origin.startsWith("https://")) {
-      try { allowed = await isWebsiteOrigin(origin); } catch { allowed = origin === "https://freehomesearchutah.com"; }
-    }
-    if (origin && allowed) {
-      res.setHeader("Access-Control-Allow-Origin", origin);
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-      res.setHeader("Access-Control-Allow-Credentials", "true");
-    }
-    if (req.method === "OPTIONS") { res.sendStatus(204); return; }
-    next();
-  });
+  app.use(allowWebsites);
 
   // tRPC API
   app.use(
