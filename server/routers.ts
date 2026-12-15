@@ -38,6 +38,7 @@ import { bulkEmailRouter } from "./routers/bulkEmail";
 import { aiRouter } from "./routers/ai";
 import { audiencesRouter } from "./routers/audiences";
 import { websitesRouter } from "./routers/websites";
+import { apiKeysRouter } from "./routers/apiKeys";
 import { campaignsRouter } from "./routers/campaigns";
 import { mortgageClientsRouter } from "./routers/mortgageClients";
 import { pushRouter } from "./routers/push";
@@ -209,6 +210,7 @@ export const appRouter = router({
   ai: aiRouter,
   audiences: audiencesRouter,
   websites: websitesRouter,
+  apiKeys: apiKeysRouter,
   campaigns: campaignsRouter,
   mortgageClients: mortgageClientsRouter,
   push: pushRouter,

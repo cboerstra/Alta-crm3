@@ -1739,6 +1739,20 @@ export async function runAutoMigrations(): Promise<void> {
   // next restart without a manual migration step.
   const marketingTables: { name: string; sql: string }[] = [
     {
+      name: "api_keys",
+      sql: `CREATE TABLE IF NOT EXISTS api_keys (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(128) NOT NULL,
+        keyPrefix VARCHAR(16) NOT NULL,
+        keyHash VARCHAR(64) NOT NULL UNIQUE,
+        scopes VARCHAR(255) NOT NULL,
+        createdBy INT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        lastUsedAt TIMESTAMP NULL,
+        revokedAt TIMESTAMP NULL
+      )`,
+    },
+    {
       name: "websites",
       sql: `CREATE TABLE IF NOT EXISTS websites (
         id INT AUTO_INCREMENT PRIMARY KEY,

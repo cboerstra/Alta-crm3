@@ -15,7 +15,7 @@ import {
   Settings, Video, Calendar, CheckCircle, AlertCircle,
   Upload, Image, Trash2, Edit, ImageIcon, FileImage,
   LayoutGrid, Tag, Loader2, X, MessageSquare, Phone, Eye, EyeOff, Send, Mail, Plus, ChevronDown, ChevronRight,
-  Megaphone, ShieldCheck, Sparkles,
+  Megaphone, ShieldCheck, Sparkles, KeyRound,
 } from "lucide-react";
 import SecurityPanel from "@/components/settings/SecurityPanel";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import MetaSettingsPanel from "@/components/settings/MetaSettingsPanel";
 import BulkEmailPanel from "@/components/settings/BulkEmailPanel";
 import AiSettingsPanel from "@/components/settings/AiSettingsPanel";
 import MediaLibraryPanel from "@/components/settings/MediaLibraryPanel";
+import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 
 // Module-level constant so it's available in mutation callbacks (before component renders)
 const SMS_TEMPLATE_DEFAULTS: Record<string, string> = {
@@ -291,6 +292,7 @@ export default function SettingsPage() {
           <TabsTrigger value="sms-templates" className="gap-1"><MessageSquare className="h-3.5 w-3.5" /> SMS &amp; Email Templates</TabsTrigger>
           <TabsTrigger value="meta-ads" className="gap-1"><Megaphone className="h-3.5 w-3.5" /> Meta Ads</TabsTrigger>
           <TabsTrigger value="ai" className="gap-1"><Sparkles className="h-3.5 w-3.5" /> AI</TabsTrigger>
+          <TabsTrigger value="api-keys" className="gap-1"><KeyRound className="h-3.5 w-3.5" /> API Keys</TabsTrigger>
           <TabsTrigger value="security" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Security</TabsTrigger>
           <TabsTrigger value="general" className="gap-1"><Settings className="h-3.5 w-3.5" /> General</TabsTrigger>
         </TabsList>
@@ -1263,6 +1265,10 @@ export default function SettingsPage() {
               })()}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="api-keys">
+          <ApiKeysPanel />
         </TabsContent>
 
         <TabsContent value="security">
