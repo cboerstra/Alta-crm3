@@ -92,6 +92,7 @@ async function startServer() {
   app.use(limitTrpc("auth.login", 15 * 60_000, 10));
   app.use(limitTrpc("auth.setPassword", 15 * 60_000, 5));
   app.use(limitTrpc("auth.register", 60 * 60_000, 5));
+  app.use(limitTrpc("auth.acceptInvite", 60 * 60_000, 10));
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
