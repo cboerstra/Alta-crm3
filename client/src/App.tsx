@@ -25,6 +25,8 @@ import Deals from "./pages/Deals";
 import Revenue from "./pages/Revenue";
 import SettingsPage from "./pages/Settings";
 import UserManagement from "./pages/UserManagement";
+import JoinInvite from "./pages/JoinInvite";
+import ApiKeys from "./pages/ApiKeys";
 import PublicLandingPage from "./pages/PublicLandingPage";
 import PublicLandingThanks from "./pages/PublicLandingThanks";
 import PublicBooking from "./pages/PublicBooking";
@@ -101,6 +103,9 @@ function CRMRoutes() {
         <Route path="/users">
           {() => <AdminRoute component={UserManagement} />}
         </Route>
+        <Route path="/api-keys">
+          {() => <AdminRoute component={ApiKeys} />}
+        </Route>
         <Route path="/settings">
           {() => <AdminRoute component={SettingsPage} />}
         </Route>
@@ -114,10 +119,17 @@ function CRMRoutes() {
 }
 
 function Router() {
+  // Older invite links were /?invite=<token>.
+  const legacyInvite = typeof window !== "undefined" && window.location.pathname === "/"
+    ? new URLSearchParams(window.location.search).get("invite")
+    : null;
+  if (legacyInvite) return <JoinInvite token={legacyInvite} />;
+
   return (
     <Switch>
       {/* Auth routes */}
       <Route path="/login" component={Login} />
+      <Route path="/join/:token">{(params) => <JoinInvite token={params.token} />}</Route>
       <Route path="/setup" component={Setup} />
       {/* Public routes */}
       <Route path="/lp/:slug/thanks" component={PublicLandingThanks} />

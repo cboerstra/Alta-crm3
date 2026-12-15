@@ -51,6 +51,7 @@ import {
   Menu as MenuIcon,
   Bell,
   BellOff,
+  KeyRound,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -89,6 +90,7 @@ const menuItems: MenuItem[] = [
   { icon: Building2, label: "Mortgage Clients", path: "/mortgage-clients", section: "main" },
   { icon: Landmark, label: "Payroll", path: "/payroll", adminOnly: true, section: "admin" },
   { icon: UserCog, label: "User Management", path: "/users", adminOnly: true, section: "admin" },
+  { icon: KeyRound, label: "API Keys", path: "/api-keys", adminOnly: true, section: "admin" },
   { icon: Settings, label: "Settings", path: "/settings", adminOnly: true, section: "admin" },
 ];
 

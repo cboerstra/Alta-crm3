@@ -2,7 +2,7 @@ import { z } from "zod";
 import bcrypt from "bcrypt";
 import { adminProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { getDb, createInvite, listInvites, deleteInvite, deleteTwoFactor } from "../db";
+import { getDb, createInvite, listInvites, deleteInvite, deleteTwoFactor, getUserByEmail, createUserWithPassword } from "../db";
 import { users, pendingInvites, userTwoFactor } from "../../drizzle/schema";
 import { eq, desc, sql, like, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -183,6 +183,28 @@ export const userManagementRouter = router({
     }),
 
   // Create an invite for a new employee
+  /** Create an account directly with a starting password, instead of sending an invite link. */
+  createUser: adminProcedure
+    .input(z.object({
+      email: z.string().trim().toLowerCase().email(),
+      name: z.string().trim().min(1).max(128),
+      role: z.enum(["admin", "user"]).default("user"),
+      password: z.string().min(8, "The password must be at least 8 characters").max(200),
+    }))
+    .mutation(async ({ input }) => {
+      if (await getUserByEmail(input.email)) {
+        throw new TRPCError({ code: "CONFLICT", message: "Someone already has an account with this email." });
+      }
+      const user = await createUserWithPassword({
+        openId: `local_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        name: input.name,
+        email: input.email,
+        passwordHash: await bcrypt.hash(input.password, 12),
+        role: input.role,
+      });
+      return { id: user.id, email: user.email };
+    }),
+
   createInvite: adminProcedure
     .input(z.object({
       email: z.string().email(),

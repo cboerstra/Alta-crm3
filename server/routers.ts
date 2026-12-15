@@ -172,6 +172,49 @@ export const appRouter = router({
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Failed to create account: ${msg}` });
         }
       }),
+    // ── Invites: an admin's invite link lets one person create an account ──
+    inviteInfo: publicProcedure
+      .input(z.object({ token: z.string().min(10).max(64) }))
+      .query(async ({ input }) => {
+        const invite = await db.getInviteByToken(input.token);
+        if (!invite) return { valid: false as const, reason: "This invite link isn't valid. Ask your admin for a new one." };
+        if (invite.acceptedAt) return { valid: false as const, reason: "This invite has already been used. Sign in instead." };
+        if (new Date(invite.expiresAt) <= new Date()) {
+          return { valid: false as const, reason: "This invite has expired. Ask your admin for a new one." };
+        }
+        return { valid: true as const, name: invite.name, email: invite.email, role: invite.role };
+      }),
+
+    acceptInvite: publicProcedure
+      .input(z.object({
+        token: z.string().min(10).max(64),
+        name: z.string().trim().min(1).max(128),
+        password: z.string().min(8, "Password must be at least 8 characters").max(200),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const invite = await db.getInviteByToken(input.token);
+        if (!invite || invite.acceptedAt || new Date(invite.expiresAt) <= new Date()) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This invite link isn't valid any more. Ask your admin for a new one." });
+        }
+        if (await db.getUserByEmail(invite.email)) {
+          await db.acceptInvite(input.token);
+          throw new TRPCError({ code: "CONFLICT", message: "An account with this email already exists. Sign in instead." });
+        }
+        // Claim the invite first, so the same link can't create two accounts.
+        if (!(await db.claimInvite(input.token))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This invite link isn't valid any more. Ask your admin for a new one." });
+        }
+        const user = await db.createUserWithPassword({
+          openId: `local_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+          name: input.name,
+          email: invite.email.toLowerCase(),
+          passwordHash: await bcrypt.hash(input.password, 12),
+          role: invite.role === "admin" ? "admin" : "user",
+        });
+        await startSession(ctx, user);
+        return { success: true, userId: user.id };
+      }),
+
     // ── Set/change password for existing user (admin or self) ─────────────
     // Must be authenticated: it used to be public, which let anyone reset any
     // account's password and walk around both the password and 2FA.

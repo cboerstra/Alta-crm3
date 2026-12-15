@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, like, or, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lte, sql, like, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql2 from "mysql2/promise";
 import {
@@ -930,6 +930,17 @@ export async function acceptInvite(token: string): Promise<void> {
     .update(pendingInvites)
     .set({ acceptedAt: new Date() })
     .where(eq(pendingInvites.token, token));
+}
+
+/** Marks an unused, unexpired invite as used. False when someone else got there first. */
+export async function claimInvite(token: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [result] = await db
+    .update(pendingInvites)
+    .set({ acceptedAt: new Date() })
+    .where(and(eq(pendingInvites.token, token), isNull(pendingInvites.acceptedAt), gt(pendingInvites.expiresAt, new Date())));
+  return Number((result as any)?.affectedRows ?? 0) === 1;
 }
 
 export async function listInvites(invitedBy?: number) {
