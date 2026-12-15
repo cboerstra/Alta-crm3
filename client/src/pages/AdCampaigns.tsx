@@ -506,6 +506,22 @@ export default function Campaigns() {
 
       <ConnectionBanner />
 
+      {(() => {
+        const waiting = (campaigns ?? []).filter((c: any) => c.startRequestedAt && c.status !== "completed" && c.status !== "archived");
+        if (waiting.length === 0) return null;
+        return (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <strong>{waiting.length} campaign{waiting.length === 1 ? "" : "s"}</strong> waiting for your approval to start:{" "}
+            {waiting.map((c: any, i: number) => (
+              <span key={c.id}>
+                {i > 0 && ", "}
+                <button type="button" className="underline" onClick={() => navigate(`/ad-campaigns/${c.id}`)}>{c.name}</button>
+              </span>
+            ))}
+          </div>
+        );
+      })()}
+
       {hasPublished && (
         <p className="text-xs text-muted-foreground -mt-2">
           {refreshStats.isPending
@@ -584,6 +600,11 @@ export default function Campaigns() {
                             <Badge variant="outline" className={STATUS_STYLES[ended ? "completed" : c.status] ?? ""}>
                               {ended ? "ended" : c.status}
                             </Badge>
+                            {(c as any).startRequestedAt && (
+                              <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300">
+                                Waiting for your approval to start
+                              </Badge>
+                            )}
                             {c.aiGenerated && (
                               <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
                                 <Sparkles className="h-3 w-3 mr-1" /> AI draft

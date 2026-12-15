@@ -4,11 +4,18 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "./db";
-import { apiKeys, type ApiKey } from "../drizzle/schema";
+import { apiKeyEvents, apiKeys, type ApiKey } from "../drizzle/schema";
 
 export const API_SCOPES = {
   "leads:write": "Create leads",
   "leads:read": "Read leads",
+  "media:write": "Create ads: upload images and Reels",
+  "landing_pages:read": "Read landing pages",
+  "landing_pages:write": "Create landing pages",
+  "campaigns:write": "Create campaigns",
+  "campaigns:publish": "Publish campaigns to Meta (they start paused)",
+  "campaigns:read": "Get stats from Meta",
+  "campaigns:delivery": "Turn campaigns on and off (turning on needs your approval)",
 } as const;
 export type ApiScope = keyof typeof API_SCOPES;
 
@@ -49,5 +56,35 @@ export async function findActiveKey(key: string): Promise<ApiKey | null> {
   if (!row.lastUsedAt || Date.now() - new Date(row.lastUsedAt).getTime() > 60_000) {
     db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id)).catch(() => {});
   }
+  return row;
+}
+
+/** Records something a key did, for the activity list in Settings → API Keys. */
+export async function logApiKeyEvent(
+  key: Pick<ApiKey, "id" | "name">,
+  action: string,
+  target?: { type: string; id?: number | null },
+  detail?: string,
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  try {
+    await db.insert(apiKeyEvents).values({
+      apiKeyId: key.id,
+      keyName: key.name,
+      action,
+      targetType: target?.type ?? null,
+      targetId: target?.id ?? null,
+      detail: detail ? detail.slice(0, 2000) : null,
+    });
+  } catch (err) {
+    console.error("[API] Couldn't log key event:", err instanceof Error ? err.message : err);
+  }
+}
+
+export async function getApiKeyById(id: number): Promise<ApiKey | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [row] = await db.select().from(apiKeys).where(eq(apiKeys.id, id)).limit(1);
   return row;
 }

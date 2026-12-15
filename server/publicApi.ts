@@ -10,6 +10,8 @@
  *   POST /api/v1/leads        create a lead                (scope leads:write)
  *   GET  /api/v1/leads        list leads, newest first     (scope leads:read)
  *   GET  /api/v1/leads/:id    one lead                     (scope leads:read)
+ *
+ * Campaign, landing page and file endpoints for AI agents: see publicApiAgent.ts.
  */
 
 import express, { type Request, type Response, type NextFunction, type Router } from "express";
@@ -18,7 +20,8 @@ import { alertAdminsOfLead } from "./adminAlerts";
 import { rateLimit } from "./_core/security";
 import { createLead, getLeadById, getLeads, logActivity } from "./db";
 import { sendSmsOptInConfirmation } from "./smsReminderService";
-import { findActiveKey, keyFromHeaders, scopesOf, type ApiScope } from "./apiKeys";
+import { findActiveKey, keyFromHeaders, logApiKeyEvent, scopesOf, type ApiScope } from "./apiKeys";
+import { registerAgentRoutes } from "./publicApiAgent";
 import type { ApiKey, Lead } from "../drizzle/schema";
 
 type AuthedRequest = Request & { apiKey?: ApiKey };
@@ -141,6 +144,7 @@ export function registerPublicApi(app: Router) {
           .filter(Boolean)
           .join("\n"),
       });
+      await logApiKeyEvent(req.apiKey!, "lead.create", { type: "lead", id: leadId }, `${v.firstName} ${v.lastName}`.trim());
       if (v.smsConsent && v.phone) sendSmsOptInConfirmation(leadId, v.phone).catch(() => {});
       alertAdminsOfLead({
         title: `New lead: ${v.firstName} ${v.lastName}`.trim(),
@@ -185,6 +189,13 @@ export function registerPublicApi(app: Router) {
     res.json({ lead: publicLead(lead) });
   });
 
+  registerAgentRoutes(api, requireScope);
+
   api.use((_req, res) => res.status(404).json({ error: "Not found" }));
+  // Bad JSON bodies and other errors come back as JSON, not an HTML page.
+  api.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    const status = err?.type === "entity.parse.failed" ? 400 : Number(err?.status) || 500;
+    res.status(status).json({ error: status === 400 ? "The request body isn't valid JSON." : err?.message || "Something went wrong" });
+  });
   app.use("/api/v1", api);
 }

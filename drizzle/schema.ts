@@ -907,6 +907,11 @@ export const adCampaigns = mysqlTable("ad_campaigns", {
   aiGenerated: boolean("aiGenerated").default(false).notNull(),
   aiPrompt: text("aiPrompt"),
   createdBy: int("createdBy"),
+  /** API key that created the campaign, when an outside app did. */
+  createdByApiKeyId: int("createdByApiKeyId"),
+  /** An API key asked to start delivery; waits for an admin to approve. */
+  startRequestedAt: timestamp("startRequestedAt"),
+  startRequestedByKeyId: int("startRequestedByKeyId"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -1096,9 +1101,27 @@ export const apiKeys = mysqlTable("api_keys", {
   /** Comma-separated, e.g. "leads:write,leads:read". */
   scopes: varchar("scopes", { length: 255 }).notNull(),
   createdBy: int("createdBy"),
+  /** Highest daily budget (USD) this key may give one campaign; null = no limit. */
+  maxDailyBudget: decimal("maxDailyBudget", { precision: 10, scale: 2 }),
+  /** Highest combined daily budget of this key's running campaigns; null = no limit. */
+  maxTotalDailyBudget: decimal("maxTotalDailyBudget", { precision: 10, scale: 2 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   lastUsedAt: timestamp("lastUsedAt"),
   revokedAt: timestamp("revokedAt"),
 });
 
 export type ApiKey = typeof apiKeys.$inferSelect;
+
+/** What each API key did: one row per write through /api/v1. */
+export const apiKeyEvents = mysqlTable("api_key_events", {
+  id: int("id").autoincrement().primaryKey(),
+  apiKeyId: int("apiKeyId").notNull(),
+  keyName: varchar("keyName", { length: 128 }).notNull(),
+  action: varchar("action", { length: 64 }).notNull(),
+  targetType: varchar("targetType", { length: 32 }),
+  targetId: int("targetId"),
+  detail: text("detail"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ApiKeyEvent = typeof apiKeyEvents.$inferSelect;
