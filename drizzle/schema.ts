@@ -1081,3 +1081,24 @@ export const websites = mysqlTable("websites", {
 });
 
 export type Website = typeof websites.$inferSelect;
+
+// ─── API keys ────────────────────────────────────────────────────────────────
+/**
+ * Keys that let outside apps call the CRM's REST API (/api/v1). Only a SHA-256
+ * hash is stored; the key itself is shown once, when it is created.
+ */
+export const apiKeys = mysqlTable("api_keys", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  /** First characters of the key, shown in the list so keys can be told apart. */
+  keyPrefix: varchar("keyPrefix", { length: 16 }).notNull(),
+  keyHash: varchar("keyHash", { length: 64 }).notNull().unique(),
+  /** Comma-separated, e.g. "leads:write,leads:read". */
+  scopes: varchar("scopes", { length: 255 }).notNull(),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastUsedAt: timestamp("lastUsedAt"),
+  revokedAt: timestamp("revokedAt"),
+});
+
+export type ApiKey = typeof apiKeys.$inferSelect;

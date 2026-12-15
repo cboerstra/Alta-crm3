@@ -16,6 +16,7 @@ import { processPendingSmsReminders } from "../smsReminderService";
 import { securityHeaders, sandboxUploads, rateLimit, requireSession } from "./security";
 import { websiteCors } from "./websiteCors";
 import { registerWebsiteLeadRoute } from "../websiteLeads";
+import { registerPublicApi } from "../publicApi";
 import { registerDocumentDownloadRoute, registerMismoDownloadRoute } from "../websiteStaffApi";
 import { getIntegration, createSmsMessage, logActivity, getLeads, updateLead, migrateDefaultSmsTemplates, runAutoMigrations } from "../db";
 
@@ -99,6 +100,9 @@ async function startServer() {
 
   // ── Website Lead Capture (from altamortgagegroup.net) ───────────────────────
   registerWebsiteLeadRoute(app);
+
+  // ── REST API for outside apps (keys in Settings → API Keys) ────────────────
+  registerPublicApi(app);
 
   // ── Mortgage application documents (read from altamortgagegroup.net) ───────
   registerMismoDownloadRoute(app);
