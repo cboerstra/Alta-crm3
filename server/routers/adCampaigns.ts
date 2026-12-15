@@ -41,6 +41,8 @@ async function releaseCampaignReferences(campaignId: number) {
   await db.update(mediaFolders).set({ kind: "custom", adCampaignId: null }).where(eq(mediaFolders.adCampaignId, campaignId));
 }
 import { canEditCampaign, lockedFieldsInUpdate } from "@shared/adCampaignRules";
+import { getApiKeyById, logApiKeyEvent } from "../apiKeys";
+import { perCampaignCapError, totalCapError } from "../apiKeyCaps";
 
 const objectiveEnum = z.enum([
   "OUTCOME_LEADS",
@@ -168,8 +170,11 @@ export const adCampaignsRouter = router({
         .filter((l) => l.stage === "closed")
         .reduce((sum, l) => sum + Number(l.dealValue ?? 0), 0);
 
+      const requestKey = campaign.startRequestedByKeyId ? await getApiKeyById(campaign.startRequestedByKeyId) : undefined;
+
       return {
         ...campaign,
+        startRequestedByKeyName: requestKey?.name ?? null,
         landingPage: page ?? null,
         sequence: sequence ?? null,
         destinationUrl,
@@ -362,7 +367,9 @@ export const adCampaignsRouter = router({
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       try {
-        return await stopCampaign(input.id);
+        const result = await stopCampaign(input.id);
+        await updateAdCampaign(input.id, { startRequestedAt: null, startRequestedByKeyId: null });
+        return result;
       } catch (err) {
         throw toPublishError(err);
       }
@@ -371,7 +378,7 @@ export const adCampaignsRouter = router({
   archive: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
-      await updateAdCampaign(input.id, { status: "archived" });
+      await updateAdCampaign(input.id, { status: "archived", startRequestedAt: null, startRequestedByKeyId: null });
       return { success: true };
     }),
 
@@ -414,10 +421,56 @@ export const adCampaignsRouter = router({
     .input(z.object({ id: z.number(), active: z.boolean() }))
     .mutation(async ({ input }) => {
       try {
-        return await setCampaignDelivery(input.id, input.active);
+        const result = await setCampaignDelivery(input.id, input.active);
+        // Any pending request from an API key is settled by an admin's own choice.
+        await updateAdCampaign(input.id, { startRequestedAt: null, startRequestedByKeyId: null });
+        return result;
       } catch (err) {
         throw toPublishError(err);
       }
+    }),
+
+  /** An API key asked to start this campaign: re-check its caps, then start delivery. */
+  approveStart: adminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const campaign = await getAdCampaignById(input.id);
+      if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" });
+      if (!campaign.startRequestedAt) throw new TRPCError({ code: "BAD_REQUEST", message: "No start request is waiting" });
+      if (campaign.status === "completed" || campaign.status === "archived") {
+        await updateAdCampaign(input.id, { startRequestedAt: null, startRequestedByKeyId: null });
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This campaign has ended. Restart it from its ⋯ menu instead." });
+      }
+      const key = campaign.startRequestedByKeyId ? await getApiKeyById(campaign.startRequestedByKeyId) : undefined;
+      if (key) {
+        const err =
+          perCampaignCapError(key.maxDailyBudget, campaign) ??
+          totalCapError(
+            key.maxTotalDailyBudget,
+            (await getAdCampaigns()).filter((c) => c.createdByApiKeyId === key.id && c.status === "active" && c.id !== campaign.id),
+            campaign,
+          );
+        if (err) throw new TRPCError({ code: "BAD_REQUEST", message: `${err} Raise the key's limit in Settings → API Keys, or lower the budget.` });
+      }
+      try {
+        const result = await setCampaignDelivery(input.id, true);
+        await updateAdCampaign(input.id, { startRequestedAt: null, startRequestedByKeyId: null });
+        if (key) await logApiKeyEvent(key, "campaign.start_approved", { type: "campaign", id: input.id });
+        return result;
+      } catch (err) {
+        throw toPublishError(err);
+      }
+    }),
+
+  declineStart: adminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const campaign = await getAdCampaignById(input.id);
+      if (!campaign) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" });
+      const key = campaign.startRequestedByKeyId ? await getApiKeyById(campaign.startRequestedByKeyId) : undefined;
+      await updateAdCampaign(input.id, { startRequestedAt: null, startRequestedByKeyId: null });
+      if (key) await logApiKeyEvent(key, "campaign.start_declined", { type: "campaign", id: input.id });
+      return { success: true };
     }),
 
   syncMetrics: protectedProcedure

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   ArrowLeft, Loader2, Upload, Play, Pause, RefreshCw, ExternalLink, Copy,
-  AlertTriangle, CheckCircle2, DollarSign, Users, TrendingUp, Target, Pencil,
+  AlertTriangle, CheckCircle2, DollarSign, Users, TrendingUp, Target, Pencil, Bot,
 } from "lucide-react";
 import { toast } from "sonner";
 import { canEditCampaign } from "@shared/adCampaignRules";
@@ -70,6 +70,23 @@ export default function CampaignDetail() {
     onSuccess: (res) => {
       toast.success(res.status === "active" ? "Campaign is live" : "Campaign paused");
       utils.adCampaigns.getById.invalidate({ id: campaignId });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const approveStart = trpc.adCampaigns.approveStart.useMutation({
+    onSuccess: () => {
+      toast.success("Delivery started");
+      utils.adCampaigns.getById.invalidate({ id: campaignId });
+      utils.adCampaigns.list.invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const declineStart = trpc.adCampaigns.declineStart.useMutation({
+    onSuccess: () => {
+      toast.success("Start request declined");
+      utils.adCampaigns.getById.invalidate({ id: campaignId });
+      utils.adCampaigns.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -133,6 +150,31 @@ export default function CampaignDetail() {
       <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate("/ad-campaigns")}>
         <ArrowLeft className="h-4 w-4 mr-1.5" /> Ad Campaigns
       </Button>
+
+      {campaign.startRequestedAt && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <Bot className="h-5 w-5 text-amber-700 shrink-0" />
+          <div className="flex-1 text-sm text-amber-900">
+            <p className="font-semibold">
+              {campaign.startRequestedByKeyName ? `"${campaign.startRequestedByKeyName}"` : "An API key"} asks to start delivery
+            </p>
+            <p className="text-xs">
+              Requested {new Date(campaign.startRequestedAt).toLocaleString()} ·{" "}
+              {campaign.dailyBudget ? `${money(Number(campaign.dailyBudget))}/day` : campaign.lifetimeBudget ? `${money(Number(campaign.lifetimeBudget))} lifetime` : "no budget set"}
+              {campaign.endDate ? ` until ${new Date(campaign.endDate).toLocaleDateString()}` : ""}. Check the ad and landing page below first.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={declineStart.isPending || approveStart.isPending}
+              onClick={() => declineStart.mutate({ id: campaignId })}>Decline</Button>
+            <Button size="sm" disabled={approveStart.isPending || declineStart.isPending}
+              onClick={() => approveStart.mutate({ id: campaignId })}>
+              {approveStart.isPending ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Play className="h-3.5 w-3.5 mr-1.5" />}
+              Approve and start
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div className="min-w-0">

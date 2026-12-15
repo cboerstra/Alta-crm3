@@ -1547,6 +1547,12 @@ export async function runAutoMigrations(): Promise<void> {
   if (!db) return;
 
   const migrations: { table: string; column: string; sql: string }[] = [
+    // API keys: spending caps and agent start requests
+    { table: "api_keys", column: "maxDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxDailyBudget` decimal(10,2) DEFAULT NULL" },
+    { table: "api_keys", column: "maxTotalDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxTotalDailyBudget` decimal(10,2) DEFAULT NULL" },
+    { table: "ad_campaigns", column: "createdByApiKeyId", sql: "ALTER TABLE `ad_campaigns` ADD COLUMN `createdByApiKeyId` int DEFAULT NULL" },
+    { table: "ad_campaigns", column: "startRequestedAt", sql: "ALTER TABLE `ad_campaigns` ADD COLUMN `startRequestedAt` timestamp NULL DEFAULT NULL" },
+    { table: "ad_campaigns", column: "startRequestedByKeyId", sql: "ALTER TABLE `ad_campaigns` ADD COLUMN `startRequestedByKeyId` int DEFAULT NULL" },
     // 0010: Add zoomWebinarId to webinar_sessions
     {
       table: "webinar_sessions",
@@ -1738,6 +1744,20 @@ export async function runAutoMigrations(): Promise<void> {
   // Created idempotently so an existing Hostinger database picks them up on the
   // next restart without a manual migration step.
   const marketingTables: { name: string; sql: string }[] = [
+    {
+      name: "api_key_events",
+      sql: `CREATE TABLE IF NOT EXISTS api_key_events (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        apiKeyId INT NOT NULL,
+        keyName VARCHAR(128) NOT NULL,
+        action VARCHAR(64) NOT NULL,
+        targetType VARCHAR(32) NULL,
+        targetId INT NULL,
+        detail TEXT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_api_key_events_key (apiKeyId, createdAt)
+      )`,
+    },
     {
       name: "api_keys",
       sql: `CREATE TABLE IF NOT EXISTS api_keys (
