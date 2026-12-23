@@ -6,13 +6,15 @@ import { alertAdminsOfLead } from "../adminAlerts";
 import { getLeadById, logActivity } from "../db";
 import {
   assertCommentAllowed, findActivePage, getClientPage, getStaffPage, getStreetViewKey,
-  newToken, nextSortOrder, reorderHomes, requireDb,
+  listBrokerages, newToken, nextSortOrder, reorderHomes, requireDb, saveBrokerLogo,
 } from "../propertyPages";
 import { mapsSettings, propertyComments, propertyHomes, propertyPages } from "../../drizzle/schema";
 import { COMMENT_MAX, HOME_KINDS, HOME_STATUSES, WELCOME_MAX } from "@shared/propertyPage";
 
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
 const optionalNumber = (max: number) => z.number().min(0).max(max).nullish().transform((v) => v ?? null);
+
+const UPLOADED = /^\/uploads\/[\w.-]+$/;
 
 export const homeInput = z.object({
   kind: z.enum(HOME_KINDS),
@@ -27,9 +29,12 @@ export const homeInput = z.object({
   details: optionalText(5000),
   listingBroker: optionalText(128),
   listingUrl: optionalText(1024).refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), "The listing link should start with https://"),
-  photoUrl: optionalText(512).refine((v) => !v || /^\/uploads\/[\w.-]+$/.test(v), "Upload the photo again"),
+  photoUrl: optionalText(512).refine((v) => !v || UPLOADED.test(v), "Upload the photo again"),
   useStreetView: z.boolean(),
 });
+
+/** Left out when the logo wasn't touched, so saving a home never clears a brokerage's logo by accident. */
+const brokerLogoUrl = z.string().max(512).regex(UPLOADED, "Upload the logo again").nullable().optional();
 
 const token = z.string().regex(/^[0-9a-f]{32}$/);
 const commentBody = z.string().trim().min(1, "Write a comment first").max(COMMENT_MAX);
@@ -75,18 +80,22 @@ export const propertyPagesRouter = router({
     return { success: true };
   }),
 
-  addHome: protectedProcedure.input(z.object({ pageId: z.number(), home: homeInput })).mutation(async ({ input }) => {
+  brokerages: protectedProcedure.query(() => listBrokerages()),
+
+  addHome: protectedProcedure.input(z.object({ pageId: z.number(), home: homeInput, brokerLogoUrl })).mutation(async ({ input }) => {
     const db = await requireDb();
     const [page] = await db.select({ id: propertyPages.id }).from(propertyPages).where(eq(propertyPages.id, input.pageId)).limit(1);
     if (!page) throw new TRPCError({ code: "NOT_FOUND", message: "Property page not found" });
     await db.insert(propertyHomes).values({ ...input.home, pageId: page.id, sortOrder: await nextSortOrder(page.id) });
+    if (input.home.listingBroker && input.brokerLogoUrl !== undefined) await saveBrokerLogo(input.home.listingBroker, input.brokerLogoUrl);
     return { success: true };
   }),
 
-  updateHome: protectedProcedure.input(z.object({ homeId: z.number(), home: homeInput })).mutation(async ({ input }) => {
+  updateHome: protectedProcedure.input(z.object({ homeId: z.number(), home: homeInput, brokerLogoUrl })).mutation(async ({ input }) => {
     const { home } = await requireHome(input.homeId);
     const db = await requireDb();
     await db.update(propertyHomes).set(input.home).where(eq(propertyHomes.id, home.id));
+    if (input.home.listingBroker && input.brokerLogoUrl !== undefined) await saveBrokerLogo(input.home.listingBroker, input.brokerLogoUrl);
     return { success: true };
   }),
 

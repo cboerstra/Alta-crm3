@@ -1168,6 +1168,13 @@ export const propertyHomes = mysqlTable("property_homes", {
 
 export type PropertyHome = typeof propertyHomes.$inferSelect;
 
+/** Logos of the brokerages whose listings appear on property pages, matched to homes by name. */
+export const brokerages = mysqlTable("brokerages", {
+  nameKey: varchar("nameKey", { length: 128 }).primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  logoUrl: varchar("logoUrl", { length: 512 }).notNull(),
+});
+
 export const propertyComments = mysqlTable("property_comments", {
   id: int("id").autoincrement().primaryKey(),
   pageId: int("pageId").notNull(),

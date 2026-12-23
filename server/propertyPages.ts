@@ -6,8 +6,8 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "./db";
 import { getPublicBaseUrl } from "./meta/publisher";
 import { siteBaseUrl } from "./websites";
-import { leads, mapsSettings, propertyComments, propertyHomes, propertyPages } from "../drizzle/schema";
-import { DEFAULT_WELCOME, propertyPageSlug } from "@shared/propertyPage";
+import { brokerages, leads, mapsSettings, propertyComments, propertyHomes, propertyPages } from "../drizzle/schema";
+import { DEFAULT_WELCOME, brokerKey, propertyPageSlug } from "@shared/propertyPage";
 
 /** Client comments allowed on one page in ten minutes, and in total. A leaked link can't flood the inbox. */
 const RECENT_LIMIT = 20;
@@ -34,11 +34,34 @@ export async function getStreetViewKey(): Promise<string | null> {
 
 async function homesAndComments(pageId: number) {
   const db = await requireDb();
-  const [homes, comments] = await Promise.all([
+  const [homes, comments, brokers] = await Promise.all([
     db.select().from(propertyHomes).where(eq(propertyHomes.pageId, pageId)).orderBy(asc(propertyHomes.sortOrder), asc(propertyHomes.id)),
     db.select().from(propertyComments).where(eq(propertyComments.pageId, pageId)).orderBy(asc(propertyComments.id)),
+    listBrokerages(),
   ]);
-  return homes.map((h) => ({ ...h, comments: comments.filter((c) => c.homeId === h.id) }));
+  const logos = new Map(brokers.map((b) => [b.nameKey, b.logoUrl]));
+  return homes.map((h) => ({
+    ...h,
+    brokerLogoUrl: logos.get(brokerKey(h.listingBroker)) ?? null,
+    comments: comments.filter((c) => c.homeId === h.id),
+  }));
+}
+
+export async function listBrokerages() {
+  const db = await requireDb();
+  return db.select().from(brokerages).orderBy(asc(brokerages.name));
+}
+
+/** Saves a brokerage's logo for all its listings; null removes it. */
+export async function saveBrokerLogo(name: string, logoUrl: string | null) {
+  const nameKey = brokerKey(name);
+  if (!nameKey) return;
+  const db = await requireDb();
+  if (logoUrl) {
+    await db.insert(brokerages).values({ nameKey, name, logoUrl }).onDuplicateKeyUpdate({ set: { name, logoUrl } });
+  } else {
+    await db.delete(brokerages).where(eq(brokerages.nameKey, nameKey));
+  }
 }
 
 export async function getStaffPage(leadId: number) {
@@ -74,7 +97,7 @@ export async function getClientPage(token: string) {
     streetViewKey,
     homes: homes.filter((h) => !h.isHidden).map((h) => ({
       id: h.id, kind: h.kind, status: h.status, mlsNumber: h.mlsNumber, address: h.address, price: h.price,
-      beds: h.beds, baths: h.baths, sqft: h.sqft, acres: h.acres, details: h.details, listingBroker: h.listingBroker,
+      beds: h.beds, baths: h.baths, sqft: h.sqft, acres: h.acres, details: h.details, listingBroker: h.listingBroker, brokerLogoUrl: h.brokerLogoUrl,
       listingUrl: h.listingUrl, photoUrl: h.photoUrl, useStreetView: h.useStreetView,
       comments: h.comments.map((c) => ({
         id: c.id, author: c.author, authorName: c.authorName, body: c.body, createdAt: c.createdAt,

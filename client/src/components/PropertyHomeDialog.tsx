@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { HOME_STATUSES, HOME_STATUS_LABELS, type HomeKind, type HomeStatus } from "@shared/propertyPage";
+import { brokerKey, HOME_STATUSES, HOME_STATUS_LABELS, type HomeKind, type HomeStatus } from "@shared/propertyPage";
 
 type HomeInput = inferRouterInputs<AppRouter>["propertyPages"]["addHome"]["home"];
 
@@ -45,27 +45,34 @@ export default function PropertyHomeDialog({ pageId, home, onClose, onSaved }: {
   const [numbers, setNumbers] = useState(
     () => Object.fromEntries(FIELDS.map((f) => [f, home?.[f]?.toString() ?? ""])) as Record<NumberField, string>
   );
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<"photo" | "logo" | null>(null);
+  const brokers = trpc.propertyPages.brokerages.useQuery();
+  // undefined until changed here; the saved logo for the typed brokerage shows meanwhile.
+  const [newLogo, setNewLogo] = useState<string | null | undefined>(undefined);
+  const savedLogo = brokers.data?.find((b) => b.nameKey === brokerKey(form.listingBroker))?.logoUrl ?? null;
+  const logo = newLogo === undefined ? savedLogo : newLogo;
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
-  const done = { onSuccess: () => { onSaved(); onClose(); }, onError: showError };
+  const utils = trpc.useUtils();
+  const done = { onSuccess: () => { utils.propertyPages.brokerages.invalidate(); onSaved(); onClose(); }, onError: showError };
   const add = trpc.propertyPages.addHome.useMutation(done);
   const update = trpc.propertyPages.updateHome.useMutation(done);
   const saving = add.isPending || update.isPending;
 
-  const upload = async (file: File) => {
-    setUploading(true);
+  const upload = async (file: File, what: "photo" | "logo") => {
+    setUploading(what);
     try {
       const data = new FormData();
       data.append("file", file);
       const res = await fetch("/api/upload", { method: "POST", body: data, credentials: "include" });
       const out = await res.json().catch(() => ({}));
-      if (!res.ok || !out.url) throw new Error(out.error || "The photo didn't upload");
-      set({ photoUrl: out.url });
+      if (!res.ok || !out.url) throw new Error(out.error || `The ${what} didn't upload`);
+      if (what === "logo") setNewLogo(out.url);
+      else set({ photoUrl: out.url });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "The photo didn't upload");
+      toast.error(e instanceof Error ? e.message : `The ${what} didn't upload`);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
@@ -83,8 +90,8 @@ export default function PropertyHomeDialog({ pageId, home, onClose, onSaved }: {
     const input: HomeInput = { ...form, ...values, mlsNumber: form.mlsNumber.replace(/[#\s]/g, "") };
     // Land has no rooms; drop anything typed before the type was switched.
     if (form.kind === "land") Object.assign(input, { beds: null, baths: null, sqft: null });
-    if (home) update.mutate({ homeId: home.id, home: input });
-    else add.mutate({ pageId, home: input });
+    if (home) update.mutate({ homeId: home.id, home: input, brokerLogoUrl: newLogo });
+    else add.mutate({ pageId, home: input, brokerLogoUrl: newLogo });
   };
 
   const numberInput = (field: NumberField, label: string) => (
@@ -144,7 +151,23 @@ export default function PropertyHomeDialog({ pageId, home, onClose, onSaved }: {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="home-broker">Listing brokerage</Label>
-            <Input id="home-broker" maxLength={128} placeholder='Shown as "Listing courtesy of …"' value={form.listingBroker} onChange={(e) => set({ listingBroker: e.target.value })} />
+            <Input id="home-broker" list="home-brokers" maxLength={128} placeholder='Shown as "Listing courtesy of …"' value={form.listingBroker}
+              onChange={(e) => { set({ listingBroker: e.target.value }); setNewLogo(undefined); }} />
+            <datalist id="home-brokers">{brokers.data?.map((b) => <option key={b.nameKey} value={b.name} />)}</datalist>
+            {form.listingBroker.trim() && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {logo && <img src={logo} alt="Brokerage logo" className="h-12 max-w-40 rounded border bg-white object-contain p-1" />}
+                <Button asChild size="sm" variant="outline">
+                  <label className="cursor-pointer">
+                    <Upload /> {uploading === "logo" ? "Uploading…" : logo ? "Change logo" : "Upload logo"}
+                    <input id="home-logo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!!uploading}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f, "logo"); }} />
+                  </label>
+                </Button>
+                {logo && <Button type="button" size="sm" variant="ghost" onClick={() => setNewLogo(null)}>Remove logo</Button>}
+                <p className="basis-full text-xs text-muted-foreground">Saved for every home listed by this brokerage.</p>
+              </div>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="home-url">Different listing link</Label>
@@ -162,9 +185,9 @@ export default function PropertyHomeDialog({ pageId, home, onClose, onSaved }: {
             <div className="flex gap-2">
               <Button asChild size="sm" variant="outline">
                 <label className="cursor-pointer">
-                  <Upload /> {uploading ? "Uploading…" : form.photoUrl ? "Change photo" : "Upload photo"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading}
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
+                  <Upload /> {uploading === "photo" ? "Uploading…" : form.photoUrl ? "Change photo" : "Upload photo"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!!uploading}
+                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f, "photo"); }} />
                 </label>
               </Button>
               {form.photoUrl && <Button type="button" size="sm" variant="ghost" onClick={() => set({ photoUrl: null })}>Remove photo</Button>}
@@ -173,7 +196,7 @@ export default function PropertyHomeDialog({ pageId, home, onClose, onSaved }: {
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="home-form" disabled={saving || uploading || !form.address.trim()}>
+          <Button type="submit" form="home-form" disabled={saving || !!uploading || !form.address.trim()}>
             {saving ? "Saving…" : home ? "Save home" : "Add home"}
           </Button>
         </DialogFooter>

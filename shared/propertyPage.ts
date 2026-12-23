@@ -14,6 +14,11 @@ export type HomeKind = (typeof HOME_KINDS)[number];
 
 export const COMMENT_MAX = 2000;
 
+/** Matches a brokerage to its saved logo however the name was capitalized or spaced. */
+export function brokerKey(name: string | null | undefined): string {
+  return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 const SLUG = /^homes-([0-9a-f]{32})$/;
 
 /**
