@@ -3,6 +3,7 @@ import { isWebsiteOrigin } from "../websites";
 import express, { type RequestHandler } from "express";
 import { createServer } from "http";
 import net from "net";
+import { tokenFromSlug } from "@shared/propertyPage";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -418,6 +419,19 @@ async function startServer() {
   // URLs server-side and inject og:image, og:title, og:description into the HTML.
   app.get("/lp/:slug", async (req, res, next) => {
     try {
+      if (tokenFromSlug(req.params.slug)) {
+        // A client's private page: keep it out of search engines, and keep the
+        // CRM's name out of the preview when the link is texted.
+        res.set({ "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" });
+        const file = path.resolve(import.meta.dirname, "public", "index.html");
+        if (process.env.NODE_ENV === "development" || !fs.existsSync(file)) { next(); return; }
+        const title = "Homes picked for you | Scott Boerstra, Equity Real Estate";
+        const html = fs.readFileSync(file, "utf-8")
+          .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+          .replace("</head>", `  <meta name="robots" content="noindex, nofollow" />\n  <meta property="og:title" content="${title}" />\n  </head>`);
+        res.status(200).type("html").send(html);
+        return;
+      }
       const { getLandingPageBySlug, getLandingPageLogos } = await import("../db");
       const page = await getLandingPageBySlug(req.params.slug);
       if (!page || !page.isActive) { next(); return; }

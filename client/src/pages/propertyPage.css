@@ -1,0 +1,136 @@
+/* Client property pages. Colors come from .fhsu-booking in tourBooking.css. */
+.pp-welcome {
+  margin-bottom: 32px;
+  padding: clamp(22px, 5vw, 34px);
+  border-radius: 14px;
+  background: var(--fb-navy);
+  color: #fff;
+}
+.pp-welcome h1 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: clamp(28px, 6vw, 40px);
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.pp-welcome p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pp-welcome .pp-signature {
+  margin-top: 18px;
+  font-family: Manrope, Arial, sans-serif;
+  font-weight: 700;
+}
+.pp-signature span {
+  display: block;
+  color: #d3d8f2;
+  font-family: Heebo, Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.pp-home {
+  overflow: hidden;
+  background: #fff;
+}
+.pp-status {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pp-active { background: #1e7d32; }
+.pp-under_contract { background: #e6a700; color: #1c1600; }
+.pp-sold { background: #c62828; }
+.pp-off_market { background: #66543c; }
+
+.pp-body {
+  display: grid;
+  gap: 8px;
+  padding: 18px 22px 22px;
+}
+.pp-body p { margin: 0; }
+.pp-body h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pp-price {
+  color: var(--fb-blue);
+  font-family: Manrope, Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+}
+.pp-facts { font-weight: 500; }
+.pp-details,
+.pp-text {
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pp-source {
+  color: #55607a;
+  font-size: 13px;
+}
+.fhsu-booking .pp-outline {
+  border: 2px solid var(--fb-blue);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--fb-blue);
+  font-family: Manrope, Arial, sans-serif;
+  font-weight: 700;
+}
+.fhsu-booking .pp-outline:hover { background: var(--fb-blue-tint); }
+
+.pp-notes {
+  padding: 20px 22px 24px;
+  border-top: 1px solid var(--border);
+  background: #fafbfe;
+}
+.pp-notes h3 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.pp-notes ul {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.pp-notes li {
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.pp-notes li.pp-staff {
+  border-color: transparent;
+  background: var(--fb-blue-tint);
+}
+.pp-notes li p { margin: 0; }
+.pp-by time {
+  margin-left: 6px;
+  color: #55607a;
+  font-size: 13px;
+}
+.pp-legal {
+  margin: 28px 0 0;
+  color: #55607a;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+.pp-legal a { text-decoration: underline; }

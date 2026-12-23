@@ -140,6 +140,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         phone: phone?.trim() || undefined,
         source,
         campaign,
+        leadType: "mortgage",
         smsConsent: Boolean(smsConsent),
         contactOptIn: Boolean(smsConsent),
         stage: "new_lead",

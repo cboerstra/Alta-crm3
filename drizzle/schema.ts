@@ -7,6 +7,7 @@ import {
   varchar,
   boolean,
   decimal,
+  double,
   json,
   date,
 } from "drizzle-orm/mysql-core";
@@ -297,6 +298,8 @@ export const leads = mysqlTable("leads", {
   source: varchar("source", { length: 128 }),
   campaign: varchar("campaign", { length: 128 }),
   landingPageId: int("landingPageId"),
+  /** What the lead wants; null until someone or something says. */
+  leadType: mysqlEnum("leadType", ["real_estate", "mortgage"]),
   assignedTo: int("assignedTo"),
   stage: mysqlEnum("stage", [
     "new_lead",
@@ -1125,3 +1128,59 @@ export const apiKeyEvents = mysqlTable("api_key_events", {
 });
 
 export type ApiKeyEvent = typeof apiKeyEvents.$inferSelect;
+
+// ─── Property pages ───────────────────────────────────────────────────────────
+/** A real estate lead's private page of homes. The token in its link is the only way in. */
+export const propertyPages = mysqlTable("property_pages", {
+  id: int("id").autoincrement().primaryKey(),
+  leadId: int("leadId").notNull().unique(),
+  token: varchar("token", { length: 64 }).notNull().unique(),
+  isActive: boolean("isActive").default(true).notNull(),
+  /** The welcome at the top of the page; null shows the standard wording. */
+  welcomeMessage: text("welcomeMessage"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const propertyHomes = mysqlTable("property_homes", {
+  id: int("id").autoincrement().primaryKey(),
+  pageId: int("pageId").notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  isHidden: boolean("isHidden").default(false).notNull(),
+  kind: mysqlEnum("kind", ["home", "land"]).default("home").notNull(),
+  status: mysqlEnum("status", ["active", "under_contract", "sold", "off_market"]).default("active").notNull(),
+  mlsNumber: varchar("mlsNumber", { length: 16 }),
+  address: varchar("address", { length: 255 }).notNull(),
+  price: int("price"),
+  beds: int("beds"),
+  baths: double("baths"),
+  sqft: int("sqft"),
+  acres: double("acres"),
+  details: text("details"),
+  /** Shown as "Listing courtesy of …" */
+  listingBroker: varchar("listingBroker", { length: 128 }),
+  /** Used instead of the Equity link built from the MLS number. */
+  listingUrl: varchar("listingUrl", { length: 1024 }),
+  photoUrl: varchar("photoUrl", { length: 512 }),
+  /** Off when Street View shows the wrong place, which is common for land. */
+  useStreetView: boolean("useStreetView").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type PropertyHome = typeof propertyHomes.$inferSelect;
+
+export const propertyComments = mysqlTable("property_comments", {
+  id: int("id").autoincrement().primaryKey(),
+  pageId: int("pageId").notNull(),
+  homeId: int("homeId").notNull(),
+  author: mysqlEnum("author", ["client", "staff"]).notNull(),
+  authorName: varchar("authorName", { length: 128 }).notNull(),
+  body: text("body").notNull(),
+  /** Set explicitly: the flood limit compares it to the app's clock, and the database default follows the server's time zone. */
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/** One row (id 1). The key is visible in client browsers, so it must be restricted in Google Cloud. */
+export const mapsSettings = mysqlTable("maps_settings", {
+  id: int("id").primaryKey(),
+  streetViewKey: varchar("streetViewKey", { length: 128 }).notNull(),
+});
