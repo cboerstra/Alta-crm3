@@ -14,6 +14,7 @@ import { sendSmsOptInConfirmation } from "../smsReminderService";
 import { attributionInputSchema, clientIpFromRequest, normalizeAttribution } from "../meta/attribution";
 import { trackCapturedLead, reportLeadConversion } from "../meta/leadTracking";
 import { runTrigger } from "../automations/engine";
+import { LEAD_TYPES } from "@shared/leadType";
 import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
 
 /** Plain text typed in the editor keeps its line breaks once a logo makes the email HTML. */
@@ -32,6 +33,7 @@ export const leadsRouter = router({
   list: protectedProcedure
     .input(z.object({
       stage: z.string().optional(),
+      leadType: z.enum([...LEAD_TYPES, "none"]).optional(),
       source: z.string().optional(),
       search: z.string().optional(),
       limit: z.number().default(50),
@@ -52,6 +54,7 @@ export const leadsRouter = router({
       source: z.string().optional(),
       campaign: z.string().optional(),
       landingPageId: z.number().optional(),
+      leadType: z.enum(LEAD_TYPES).optional(),
       webinarId: z.number().optional(),
       smsConsent: z.boolean().optional(),
     }))
@@ -79,6 +82,7 @@ export const leadsRouter = router({
       source: z.string().optional(),
       campaign: z.string().optional(),
       quickNote: z.string().optional(),
+      leadType: z.enum(LEAD_TYPES).nullable().optional(),
       smsConsent: z.boolean().optional(),
       assignedTo: z.number().optional(),
     }))

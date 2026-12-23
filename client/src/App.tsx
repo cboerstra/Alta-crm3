@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useParams } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
@@ -26,6 +26,8 @@ import Revenue from "./pages/Revenue";
 import SettingsPage from "./pages/Settings";
 import UserManagement from "./pages/UserManagement";
 import PublicLandingPage from "./pages/PublicLandingPage";
+import PublicPropertyPage from "./pages/PublicPropertyPage";
+import { tokenFromSlug } from "@shared/propertyPage";
 import PublicLandingThanks from "./pages/PublicLandingThanks";
 import PublicBooking from "./pages/PublicBooking";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -40,6 +42,12 @@ import Campaigns from "./pages/Campaigns";
 import MortgageClients from "./pages/MortgageClients";
 import { useAuth } from "./_core/hooks/useAuth";
 import { ShieldAlert } from "lucide-react";
+
+/** /lp/homes-<token> is a client's private property page; every other slug is a landing page. */
+function PublicLp() {
+  const token = tokenFromSlug(useParams<{ slug: string }>().slug);
+  return token ? <PublicPropertyPage key={token} token={token} /> : <PublicLandingPage />;
+}
 
 /** Wrapper that only renders children if the current user is an admin */
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
@@ -121,7 +129,7 @@ function Router() {
       <Route path="/setup" component={Setup} />
       {/* Public routes */}
       <Route path="/lp/:slug/thanks" component={PublicLandingThanks} />
-      <Route path="/lp/:slug" component={PublicLandingPage} />
+      <Route path="/lp/:slug" component={PublicLp} />
       <Route path="/schedule/:slug" component={PublicBooking} />
       <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsOfService} />

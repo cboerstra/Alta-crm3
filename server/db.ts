@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, like, or, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql, like, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql2 from "mysql2/promise";
 import {
@@ -20,8 +20,10 @@ import {
   smsReminders,
   landingPageMedia,
   mediaLibrary,
+  propertyPages, propertyHomes, propertyComments,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { leadTypeForPage, type LeadType } from "@shared/leadType";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 let _pool: mysql2.Pool | null = null;
@@ -255,15 +257,27 @@ export async function updateUserSchedulingSlug(userId: number, slug: string) {
 }
 
 // ─── Leads ────────────────────────────────────────────────────────────────────
+/** A new lead's type when the caller doesn't give one: a home tour, or the landing page's own type. */
+async function inferLeadType(data: InsertLead): Promise<LeadType | null> {
+  if (data.source === "tour_request") return "real_estate";
+  if (!data.landingPageId) return null;
+  const db = await getDb();
+  const [page] = await db!.select({ pageType: landingPages.pageType }).from(landingPages)
+    .where(eq(landingPages.id, data.landingPageId)).limit(1);
+  return leadTypeForPage(page?.pageType);
+}
+
 export async function createLead(data: InsertLead) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  const [result] = await db.insert(leads).values(data);
+  const leadType = data.leadType ?? await inferLeadType(data);
+  const [result] = await db.insert(leads).values({ ...data, leadType });
   return (result as any).insertId as number;
 }
 
 export async function getLeads(filters?: {
   stage?: string;
+  leadType?: LeadType | "none";
   source?: string;
   search?: string;
   assignedTo?: number;
@@ -274,6 +288,9 @@ export async function getLeads(filters?: {
   if (!db) return { items: [], total: 0 };
   const conditions = [];
   if (filters?.stage) conditions.push(eq(leads.stage, filters.stage as any));
+  if (filters?.leadType) {
+    conditions.push(filters.leadType === "none" ? isNull(leads.leadType) : eq(leads.leadType, filters.leadType));
+  }
   if (filters?.source) conditions.push(eq(leads.source, filters.source));
   if (filters?.assignedTo) conditions.push(eq(leads.assignedTo, filters.assignedTo));
   if (filters?.search) {
@@ -884,6 +901,17 @@ export async function getDashboardMetrics() {
 }
 
 // ─── Lead Delete ──────────────────────────────────────────────────────────────
+async function deletePropertyPages(leadIds: number[]): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const pages = await db.select({ id: propertyPages.id }).from(propertyPages).where(inArray(propertyPages.leadId, leadIds));
+  if (pages.length === 0) return;
+  const pageIds = pages.map((p) => p.id);
+  await db.delete(propertyComments).where(inArray(propertyComments.pageId, pageIds));
+  await db.delete(propertyHomes).where(inArray(propertyHomes.pageId, pageIds));
+  await db.delete(propertyPages).where(inArray(propertyPages.id, pageIds));
+}
+
 export async function deleteLead(id: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
@@ -891,6 +919,7 @@ export async function deleteLead(id: number): Promise<void> {
   await db.delete(activityLog).where(eq(activityLog.leadId, id));
   await db.delete(smsMessages).where(eq(smsMessages.leadId, id));
   await db.delete(emailReminders).where(eq(emailReminders.leadId, id));
+  await deletePropertyPages([id]);
   await db.delete(leads).where(eq(leads.id, id));
 }
 
@@ -901,6 +930,7 @@ export async function deleteLeads(ids: number[]): Promise<void> {
   await db.delete(activityLog).where(inArray(activityLog.leadId, ids));
   await db.delete(smsMessages).where(inArray(smsMessages.leadId, ids));
   await db.delete(emailReminders).where(inArray(emailReminders.leadId, ids));
+  await deletePropertyPages(ids);
   await db.delete(leads).where(inArray(leads.id, ids));
 }
 
@@ -1546,7 +1576,20 @@ export async function runAutoMigrations(): Promise<void> {
   const db = await getDb();
   if (!db) return;
 
-  const migrations: { table: string; column: string; sql: string }[] = [
+  // `backfill` runs once, right after its column is added.
+  const migrations: { table: string; column: string; sql: string; backfill?: string }[] = [
+    {
+      table: "leads",
+      column: "leadType",
+      sql: "ALTER TABLE leads ADD COLUMN leadType ENUM('real_estate','mortgage') NULL",
+      backfill: `UPDATE leads l LEFT JOIN landing_pages p ON p.id = l.landingPageId SET l.leadType = CASE
+          WHEN l.source = 'tour_request' THEN 'real_estate'
+          WHEN p.pageType IN ('re_agent','prospective_re_client') THEN 'real_estate'
+          WHEN p.pageType IN ('past_mortgage','prospective_mortgage') THEN 'mortgage'
+          WHEN l.campaign LIKE 'altamortgagegroup.net%' THEN 'mortgage'
+          ELSE NULL END, l.updatedAt = l.updatedAt
+        WHERE l.leadType IS NULL`,
+    },
     // API keys: spending caps and agent start requests
     { table: "api_keys", column: "maxDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxDailyBudget` decimal(10,2) DEFAULT NULL" },
     { table: "api_keys", column: "maxTotalDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxTotalDailyBudget` decimal(10,2) DEFAULT NULL" },
@@ -1744,6 +1787,62 @@ export async function runAutoMigrations(): Promise<void> {
   // Created idempotently so an existing Hostinger database picks them up on the
   // next restart without a manual migration step.
   const marketingTables: { name: string; sql: string }[] = [
+    {
+      name: "property_pages",
+      sql: `CREATE TABLE IF NOT EXISTS property_pages (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        leadId INT NOT NULL UNIQUE,
+        token VARCHAR(64) NOT NULL UNIQUE,
+        isActive BOOLEAN NOT NULL DEFAULT TRUE,
+        welcomeMessage TEXT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    },
+    {
+      name: "property_homes",
+      sql: `CREATE TABLE IF NOT EXISTS property_homes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        pageId INT NOT NULL,
+        sortOrder INT NOT NULL DEFAULT 0,
+        isHidden BOOLEAN NOT NULL DEFAULT FALSE,
+        kind ENUM('home','land') NOT NULL DEFAULT 'home',
+        status ENUM('active','under_contract','sold','off_market') NOT NULL DEFAULT 'active',
+        mlsNumber VARCHAR(16) NULL,
+        address VARCHAR(255) NOT NULL,
+        price INT NULL,
+        beds INT NULL,
+        baths DOUBLE NULL,
+        sqft INT NULL,
+        acres DOUBLE NULL,
+        details TEXT NULL,
+        listingBroker VARCHAR(128) NULL,
+        listingUrl VARCHAR(1024) NULL,
+        photoUrl VARCHAR(512) NULL,
+        useStreetView BOOLEAN NOT NULL DEFAULT TRUE,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_property_homes_page (pageId, sortOrder)
+      )`,
+    },
+    {
+      name: "property_comments",
+      sql: `CREATE TABLE IF NOT EXISTS property_comments (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        pageId INT NOT NULL,
+        homeId INT NOT NULL,
+        author ENUM('client','staff') NOT NULL,
+        authorName VARCHAR(128) NOT NULL,
+        body TEXT NOT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_property_comments_page (pageId, createdAt)
+      )`,
+    },
+    {
+      name: "maps_settings",
+      sql: `CREATE TABLE IF NOT EXISTS maps_settings (
+        id INT PRIMARY KEY,
+        streetViewKey VARCHAR(128) NOT NULL
+      )`,
+    },
     {
       name: "api_key_events",
       sql: `CREATE TABLE IF NOT EXISTS api_key_events (
@@ -2236,6 +2335,7 @@ export async function runAutoMigrations(): Promise<void> {
       if (!exists) {
         await (db as any).execute(m.sql);
         console.log(`[Auto-Migration] Added column ${m.table}.${m.column}`);
+        if (m.backfill) await (db as any).execute(m.backfill);
       }
     } catch (err) {
       // Column might already exist (duplicate column error 1060) — that's fine

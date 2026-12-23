@@ -1,0 +1,114 @@
+// Storage for the private pages where a real estate client views and comments on homes.
+
+import { randomBytes } from "crypto";
+import { and, asc, count, eq, gte, inArray, max } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { getDb } from "./db";
+import { getPublicBaseUrl } from "./meta/publisher";
+import { siteBaseUrl } from "./websites";
+import { leads, mapsSettings, propertyComments, propertyHomes, propertyPages } from "../drizzle/schema";
+import { DEFAULT_WELCOME, propertyPageSlug } from "@shared/propertyPage";
+
+/** Client comments allowed on one page in ten minutes, and in total. A leaked link can't flood the inbox. */
+const RECENT_LIMIT = 20;
+const TOTAL_LIMIT = 1000;
+
+export async function requireDb() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+  return db;
+}
+
+export const newToken = () => randomBytes(16).toString("hex");
+
+export async function propertyPageUrl(token: string): Promise<string> {
+  const base = await siteBaseUrl("freehomesearchutah", getPublicBaseUrl());
+  return `${base}/lp/${propertyPageSlug(token)}`;
+}
+
+export async function getStreetViewKey(): Promise<string | null> {
+  const db = await requireDb();
+  const [row] = await db.select().from(mapsSettings).where(eq(mapsSettings.id, 1)).limit(1);
+  return row?.streetViewKey ?? null;
+}
+
+async function homesAndComments(pageId: number) {
+  const db = await requireDb();
+  const [homes, comments] = await Promise.all([
+    db.select().from(propertyHomes).where(eq(propertyHomes.pageId, pageId)).orderBy(asc(propertyHomes.sortOrder), asc(propertyHomes.id)),
+    db.select().from(propertyComments).where(eq(propertyComments.pageId, pageId)).orderBy(asc(propertyComments.id)),
+  ]);
+  return homes.map((h) => ({ ...h, comments: comments.filter((c) => c.homeId === h.id) }));
+}
+
+export async function getStaffPage(leadId: number) {
+  const db = await requireDb();
+  const [page] = await db.select().from(propertyPages).where(eq(propertyPages.leadId, leadId)).limit(1);
+  if (!page) return null;
+  const [homes, url, streetViewKey] = await Promise.all([
+    homesAndComments(page.id), propertyPageUrl(page.token), getStreetViewKey(),
+  ]);
+  return { ...page, homes, url, streetViewKey };
+}
+
+/** The page behind a working link, with its lead. */
+export async function findActivePage(token: string) {
+  const db = await requireDb();
+  const [row] = await db
+    .select({ page: propertyPages, firstName: leads.firstName, lastName: leads.lastName })
+    .from(propertyPages)
+    .innerJoin(leads, eq(leads.id, propertyPages.leadId))
+    .where(and(eq(propertyPages.token, token), eq(propertyPages.isActive, true)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** What the client's browser receives. Fields are listed one by one so nothing else about the lead can leak. */
+export async function getClientPage(token: string) {
+  const row = await findActivePage(token);
+  if (!row) return null;
+  const [homes, streetViewKey] = await Promise.all([homesAndComments(row.page.id), getStreetViewKey()]);
+  return {
+    firstName: row.firstName,
+    welcomeMessage: row.page.welcomeMessage ?? DEFAULT_WELCOME,
+    streetViewKey,
+    homes: homes.filter((h) => !h.isHidden).map((h) => ({
+      id: h.id, kind: h.kind, status: h.status, mlsNumber: h.mlsNumber, address: h.address, price: h.price,
+      beds: h.beds, baths: h.baths, sqft: h.sqft, acres: h.acres, details: h.details, listingBroker: h.listingBroker,
+      listingUrl: h.listingUrl, photoUrl: h.photoUrl, useStreetView: h.useStreetView,
+      comments: h.comments.map((c) => ({
+        id: c.id, author: c.author, authorName: c.authorName, body: c.body, createdAt: c.createdAt,
+      })),
+    })),
+  };
+}
+
+export async function assertCommentAllowed(pageId: number) {
+  const db = await requireDb();
+  const fromClient = and(eq(propertyComments.pageId, pageId), eq(propertyComments.author, "client"));
+  const [[recent], [total]] = await Promise.all([
+    db.select({ n: count() }).from(propertyComments)
+      .where(and(fromClient, gte(propertyComments.createdAt, new Date(Date.now() - 10 * 60_000)))),
+    db.select({ n: count() }).from(propertyComments).where(fromClient),
+  ]);
+  if (recent.n >= RECENT_LIMIT || total.n >= TOTAL_LIMIT) {
+    throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "That's a lot of comments at once. Please wait a few minutes, or call or text Scott." });
+  }
+}
+
+export async function nextSortOrder(pageId: number): Promise<number> {
+  const db = await requireDb();
+  const [row] = await db.select({ top: max(propertyHomes.sortOrder) }).from(propertyHomes).where(eq(propertyHomes.pageId, pageId));
+  return (row?.top ?? -1) + 1;
+}
+
+/** Saves a new order. Ids from any other page are ignored. */
+export async function reorderHomes(pageId: number, homeIds: number[]) {
+  if (homeIds.length === 0) return;
+  const db = await requireDb();
+  const own = await db.select({ id: propertyHomes.id }).from(propertyHomes)
+    .where(and(eq(propertyHomes.pageId, pageId), inArray(propertyHomes.id, homeIds)));
+  const ids = new Set(own.map((h) => h.id));
+  await Promise.all(homeIds.filter((id) => ids.has(id)).map((id, i) =>
+    db.update(propertyHomes).set({ sortOrder: i }).where(eq(propertyHomes.id, id))));
+}
