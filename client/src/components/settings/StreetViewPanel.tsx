@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
+import { Eye, EyeOff, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ export default function StreetViewPanel() {
   const utils = trpc.useUtils();
   const saved = trpc.propertyPages.getStreetViewKey.useQuery(undefined, { retry: false });
   const [key, setKey] = useState("");
+  const [shown, setShown] = useState(false);
   const [test, setTest] = useState<"ok" | "failed" | null>(null);
   useEffect(() => { if (saved.data) setKey(saved.data); }, [saved.data]);
 
@@ -37,7 +38,13 @@ export default function StreetViewPanel() {
         </ol>
         <div className="space-y-1.5">
           <Label htmlFor="street-view-key">API key</Label>
-          <Input id="street-view-key" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setTest(null); }} />
+          <div className="flex gap-2">
+            <Input id="street-view-key" type={shown ? "text" : "password"} autoComplete="new-password" spellCheck={false} value={key}
+              onChange={(e) => { setKey(e.target.value); setTest(null); }} />
+            <Button type="button" variant="outline" aria-controls="street-view-key" onClick={() => setShown(!shown)}>
+              {shown ? <><EyeOff /> Hide</> : <><Eye /> Show</>}
+            </Button>
+          </div>
         </div>
         <Button disabled={save.isPending || key.trim() === (saved.data ?? "")} onClick={() => { setTest(null); save.mutate({ key }); }}>
           {save.isPending ? "Saving…" : "Save key"}
