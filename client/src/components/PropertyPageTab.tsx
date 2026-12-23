@@ -148,6 +148,9 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
                   ) : (
                     <p className="text-sm text-muted-foreground">No listing link</p>
                   )}
+                  {home.listingBroker
+                    ? <p className="text-sm text-muted-foreground">Listing courtesy of {home.listingBroker}{!home.brokerLogoUrl && " (no logo yet)"}</p>
+                    : <p className="text-sm text-amber-700">Listing brokerage missing. Edit to add it.</p>}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1 border-t px-2 py-1.5">

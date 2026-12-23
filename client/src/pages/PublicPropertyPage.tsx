@@ -73,8 +73,18 @@ export default function PublicPropertyPage({ token }: { token: string }) {
               </div>
               <div className="pp-body">
                 <h2 id={`home-${home.id}`}>{home.address}</h2>
-                {home.price != null && <p className="pp-price">${home.price.toLocaleString("en-US")}</p>}
-                {facts && <p className="pp-facts">{facts}</p>}
+                <div className="pp-summary">
+                  <div>
+                    {home.price != null && <p className="pp-price">${home.price.toLocaleString("en-US")}</p>}
+                    {facts && <p className="pp-facts">{facts}</p>}
+                  </div>
+                  {home.listingBroker && (
+                    <div className="pp-broker">
+                      {home.brokerLogoUrl && <img src={home.brokerLogoUrl} alt="" />}
+                      <p>Listing courtesy of<strong>{home.listingBroker}</strong></p>
+                    </div>
+                  )}
+                </div>
                 {home.details && <p className="pp-details">{home.details}</p>}
                 <div className="flex flex-wrap gap-3 pt-1">
                   {listing && (
@@ -86,11 +96,7 @@ export default function PublicPropertyPage({ token }: { token: string }) {
                     <a href={directionsUrl(home.address)} target="_blank" rel="noopener noreferrer"><Navigation /> Directions</a>
                   </Button>
                 </div>
-                {(home.mlsNumber || home.listingBroker) && (
-                  <p className="pp-source">
-                    {[home.mlsNumber && `MLS# ${home.mlsNumber}`, home.listingBroker && `Listing courtesy of ${home.listingBroker}`].filter(Boolean).join(" · ")}
-                  </p>
-                )}
+                {home.mlsNumber && <p className="pp-source">MLS# {home.mlsNumber}</p>}
               </div>
 
               <div className="pp-notes">

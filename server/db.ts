@@ -1837,6 +1837,14 @@ export async function runAutoMigrations(): Promise<void> {
       )`,
     },
     {
+      name: "brokerages",
+      sql: `CREATE TABLE IF NOT EXISTS brokerages (
+        nameKey VARCHAR(128) PRIMARY KEY,
+        name VARCHAR(128) NOT NULL,
+        logoUrl VARCHAR(512) NOT NULL
+      )`,
+    },
+    {
       name: "maps_settings",
       sql: `CREATE TABLE IF NOT EXISTS maps_settings (
         id INT PRIMARY KEY,
