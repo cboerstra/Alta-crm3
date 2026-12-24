@@ -14,6 +14,8 @@ import Pipeline from "./pages/Pipeline";
 import Webinars from "./pages/Webinars";
 import WebinarDetail from "./pages/WebinarDetail";
 import LandingPages from "./pages/LandingPages";
+import BasePropertyPages from "./pages/BasePropertyPages";
+import PublicBasePage from "./pages/PublicBasePage";
 import AdCampaigns from "./pages/AdCampaigns";
 import Audiences from "./pages/Audiences";
 import AdCampaignDetail from "./pages/AdCampaignDetail";
@@ -27,7 +29,7 @@ import SettingsPage from "./pages/Settings";
 import UserManagement from "./pages/UserManagement";
 import PublicLandingPage from "./pages/PublicLandingPage";
 import PublicPropertyPage from "./pages/PublicPropertyPage";
-import { tokenFromSlug } from "@shared/propertyPage";
+import { BASE_PAGE_META, tokenFromSlug } from "@shared/propertyPage";
 import PublicLandingThanks from "./pages/PublicLandingThanks";
 import PublicBooking from "./pages/PublicBooking";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -45,7 +47,10 @@ import { ShieldAlert } from "lucide-react";
 
 /** /lp/homes-<token> is a client's private property page; every other slug is a landing page. */
 function PublicLp() {
-  const token = tokenFromSlug(useParams<{ slug: string }>().slug);
+  const { slug } = useParams<{ slug: string }>();
+  // Added by the server in production builds; the dev server shows the landing page instead.
+  if (document.querySelector<HTMLMetaElement>(`meta[name="${BASE_PAGE_META}"]`)?.content === slug) return <PublicBasePage slug={slug} />;
+  const token = tokenFromSlug(slug);
   return token ? <PublicPropertyPage key={token} token={token} /> : <PublicLandingPage />;
 }
 
@@ -92,6 +97,8 @@ function CRMRoutes() {
         <Route path="/webinars" component={Webinars} />
         <Route path="/webinars/:id" component={WebinarDetail} />
         <Route path="/landing-pages" component={LandingPages} />
+        <Route path="/property-pages" component={BasePropertyPages} />
+        <Route path="/property-pages/:id" component={BasePropertyPages} />
         <Route path="/ad-campaigns" component={AdCampaigns} />
         <Route path="/ad-campaigns/:id" component={AdCampaignDetail} />
         <Route path="/audiences" component={Audiences} />

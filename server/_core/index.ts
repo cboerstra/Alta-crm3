@@ -3,7 +3,7 @@ import { isWebsiteOrigin } from "../websites";
 import express, { type RequestHandler } from "express";
 import { createServer } from "http";
 import net from "net";
-import { tokenFromSlug } from "@shared/propertyPage";
+import { BASE_PAGE_META, tokenFromSlug } from "@shared/propertyPage";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
@@ -419,16 +419,20 @@ async function startServer() {
   // URLs server-side and inject og:image, og:title, og:description into the HTML.
   app.get("/lp/:slug", async (req, res, next) => {
     try {
-      if (tokenFromSlug(req.params.slug)) {
-        // A client's private page: keep it out of search engines, and keep the
+      const { findActiveBasePage } = await import("../propertyPages");
+      const basePage = await findActiveBasePage(req.params.slug);
+      if (basePage || tokenFromSlug(req.params.slug)) {
+        // A page of homes: keep it out of search engines, and keep the
         // CRM's name out of the preview when the link is texted.
         res.set({ "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" });
         const file = path.resolve(import.meta.dirname, "public", "index.html");
         if (process.env.NODE_ENV === "development" || !fs.existsSync(file)) { next(); return; }
-        const title = "Homes picked for you | Scott Boerstra, Equity Real Estate";
+        const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const title = `${escape(basePage?.title ?? "Homes picked for you")} | Scott Boerstra, Equity Real Estate`;
+        const marker = basePage?.slug ? `  <meta name="${BASE_PAGE_META}" content="${basePage.slug}" />\n` : "";
         const html = fs.readFileSync(file, "utf-8")
-          .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
-          .replace("</head>", `  <meta name="robots" content="noindex, nofollow" />\n  <meta property="og:title" content="${title}" />\n  </head>`);
+          .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+          .replace("</head>", () => `${marker}  <meta name="robots" content="noindex, nofollow" />\n  <meta property="og:title" content="${title}" />\n  </head>`);
         res.status(200).type("html").send(html);
         return;
       }

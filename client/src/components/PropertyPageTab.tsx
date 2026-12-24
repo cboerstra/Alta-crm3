@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Copy, ExternalLink, Eye, EyeOff, Home as HomeIcon, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, CopyPlus, ExternalLink, Eye, EyeOff, Home as HomeIcon, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
@@ -14,10 +14,11 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { COMMENT_MAX, DEFAULT_WELCOME, HOME_STATUS_LABELS, WELCOME_MAX, homeFacts, listingLink } from "@shared/propertyPage";
+import { COMMENT_MAX, DEFAULT_BASE_WELCOME, DEFAULT_WELCOME, HOME_STATUS_LABELS, WELCOME_MAX, homeFacts, listingLink } from "@shared/propertyPage";
 
 type Page = NonNullable<inferRouterOutputs<AppRouter>["propertyPages"]["getByLead"]>;
 export type PageHome = Page["homes"][number];
@@ -48,16 +49,50 @@ export default function PropertyPageTab({ leadId, firstName }: { leadId: number;
             Add the homes or parcels you want them to see, then send them the link. They can comment on each one without signing in.
           </p>
           <Button disabled={create.isPending} onClick={() => create.mutate({ leadId })}>{create.isPending ? "Creating…" : "Create property page"}</Button>
+          <div><CopyFromBase leadId={leadId} /></div>
         </CardContent>
       </Card>
     );
   }
-  return <Editor page={page.data} firstName={firstName} />;
+  return <PropertyPageEditor page={page.data} firstName={firstName} />;
 }
 
-function Editor({ page, firstName }: { page: Page; firstName: string }) {
+/** Adds every home on a base page to this client's page. Shows nothing until a base page exists. */
+function CopyFromBase({ leadId }: { leadId: number }) {
   const utils = trpc.useUtils();
-  const refresh = () => utils.propertyPages.getByLead.invalidate({ leadId: page.leadId });
+  const bases = trpc.propertyPages.basePages.useQuery();
+  const copy = trpc.propertyPages.copyToLead.useMutation({
+    onSuccess: ({ copied, skipped }) => {
+      const homes = (n: number) => `${n} ${n === 1 ? "home" : "homes"}`;
+      if (copied) toast.success(`${homes(copied)} copied${skipped ? `. ${homes(skipped)} already here.` : ""}`);
+      else toast.info(skipped ? "Those homes are already on this page" : "That base page has no homes to copy yet");
+      utils.propertyPages.getByLead.invalidate({ leadId });
+      utils.leads.getActivity.invalidate({ leadId });
+    },
+    onError: showError,
+  });
+  if (!bases.data?.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline" disabled={copy.isPending}><CopyPlus /> {copy.isPending ? "Copying…" : "Copy from a base page"}</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {bases.data.map((b) => (
+          <DropdownMenuItem key={b.id} onSelect={() => copy.mutate({ basePageId: b.id, leadId })}>{b.title} ({b.homes})</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Edits a client's page, or a base page when there is no first name: that one has no comments. */
+export function PropertyPageEditor({ page, firstName }: { page: Page; firstName: string | null }) {
+  const viewer = firstName ?? "visitors";
+  const utils = trpc.useUtils();
+  const refresh = () => (page.leadId === null
+    ? Promise.all([utils.propertyPages.getBase.invalidate({ pageId: page.id }), utils.propertyPages.basePages.invalidate()])
+    : utils.propertyPages.getByLead.invalidate({ leadId: page.leadId }));
   const options = { onSuccess: refresh, onError: showError };
   const update = trpc.propertyPages.update.useMutation(options);
   const replaceLink = trpc.propertyPages.replaceLink.useMutation({
@@ -91,10 +126,10 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
       <Card className="border-0 shadow-sm">
         <CardContent className="space-y-4 p-4">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="page-on">{firstName}'s link is {page.isActive ? "on" : "off"}</Label>
+            <Label htmlFor="page-on">{firstName ? `${firstName}'s link` : "This page"} is {page.isActive ? "on" : "off"}</Label>
             <Switch id="page-on" checked={page.isActive} disabled={update.isPending} onCheckedChange={(isActive) => update.mutate({ pageId: page.id, isActive })} />
           </div>
-          <Input readOnly value={page.url} aria-label="Client link" onFocus={(e) => e.target.select()} />
+          <Input readOnly value={page.url} aria-label="Page link" onFocus={(e) => e.target.select()} />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={copyLink} disabled={!page.isActive}><Copy /> Copy link</Button>
             {page.isActive && (
@@ -102,28 +137,31 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
                 <a href={page.url} target="_blank" rel="noopener noreferrer"><ExternalLink /> Open page</a>
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setConfirm({
+            {firstName && <Button size="sm" variant="ghost" onClick={() => setConfirm({
               title: "Replace the link?",
               text: `The link ${firstName} has now will stop working, and you'll need to send the new one. Homes and comments stay.`,
               action: "Replace link",
               run: () => replaceLink.mutate({ pageId: page.id }),
-            })}><RefreshCw /> Replace link</Button>
+            })}><RefreshCw /> Replace link</Button>}
           </div>
-          <p className="text-xs text-muted-foreground">Anyone with this link can see the page and comment.</p>
+          <p className="text-xs text-muted-foreground">{firstName ? "Anyone with this link can see the page and comment." : "Anyone with this link can see the page. There are no comments here; clients comment on their own copy."}</p>
           <Welcome page={page} firstName={firstName} onSaved={refresh} />
         </CardContent>
       </Card>
 
       <div className="flex items-center justify-between">
         <h3 className="font-semibold">Homes ({page.homes.length})</h3>
-        <Button size="sm" onClick={() => setEditing("new")}><Plus /> Add home</Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {page.leadId !== null && <CopyFromBase leadId={page.leadId} />}
+          <Button size="sm" onClick={() => setEditing("new")}><Plus /> Add home</Button>
+        </div>
       </div>
       {!page.streetViewKey && page.homes.length > 0 && (
         <p className="text-sm text-muted-foreground">Street pictures are off until a Google key is added in Settings → General.</p>
       )}
       {page.homes.length === 0 && (
         <Card className="border-0 shadow-sm">
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">No homes yet. Add the first one to show {firstName}.</CardContent>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">No homes yet. Add the first one{firstName ? ` to show ${firstName}` : ""}.</CardContent>
         </Card>
       )}
 
@@ -137,7 +175,7 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
                 <div className="min-w-0 flex-1 space-y-1 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{HOME_STATUS_LABELS[home.status]}</Badge>
-                    {home.isHidden && <Badge variant="outline">Hidden from {firstName}</Badge>}
+                    {home.isHidden && <Badge variant="outline">Hidden from {viewer}</Badge>}
                   </div>
                   <p className="break-words font-semibold">{home.address}</p>
                   <p className="text-sm">{[home.price != null && `$${home.price.toLocaleString("en-US")}`, homeFacts(home)].filter(Boolean).join(" · ")}</p>
@@ -162,12 +200,14 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
                 </Button>
                 <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirm({
                   title: `Remove ${home.address}?`,
-                  text: "The home and its comments will be deleted. This can't be undone. To keep the comments, hide the home instead.",
+                  text: firstName
+                    ? "The home and its comments will be deleted. This can't be undone. To keep the comments, hide the home instead."
+                    : "It will be deleted from this base page. This can't be undone. Clients who already have a copy keep it.",
                   action: "Remove home",
                   run: () => removeHome.mutate({ homeId: home.id }),
                 })}><Trash2 /> Remove</Button>
               </div>
-              <div className="space-y-2 border-t bg-muted/20 p-4">
+              {firstName && <div className="space-y-2 border-t bg-muted/20 p-4">
                 {home.comments.map((c) => (
                   <div key={c.id} className={`flex items-start justify-between gap-2 rounded-lg border p-3 text-sm ${c.author === "staff" ? "bg-brand-green/10" : "bg-card"}`}>
                     <div className="min-w-0">
@@ -184,7 +224,7 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
                   </div>
                 ))}
                 <Reply homeId={home.id} address={home.address} onSent={refresh} />
-              </div>
+              </div>}
             </CardContent>
           </Card>
         );
@@ -207,8 +247,9 @@ function Editor({ page, firstName }: { page: Page; firstName: string }) {
   );
 }
 
-function Welcome({ page, firstName, onSaved }: { page: Page; firstName: string; onSaved: () => void }) {
-  const saved = page.welcomeMessage ?? DEFAULT_WELCOME;
+function Welcome({ page, firstName, onSaved }: { page: Page; firstName: string | null; onSaved: () => void }) {
+  const standard = firstName ? DEFAULT_WELCOME : DEFAULT_BASE_WELCOME;
+  const saved = page.welcomeMessage ?? standard;
   const [text, setText] = useState(saved);
   const save = trpc.propertyPages.update.useMutation({
     onSuccess: () => { toast.success("Welcome message saved"); onSaved(); },
@@ -217,14 +258,14 @@ function Welcome({ page, firstName, onSaved }: { page: Page; firstName: string; 
   return (
     <div className="space-y-1.5 border-t pt-4">
       <Label htmlFor="welcome">Welcome message</Label>
-      <p className="text-xs text-muted-foreground">Shown at the top of the page, under "Welcome, {firstName}!"</p>
+      <p className="text-xs text-muted-foreground">Shown at the top of the page, under {firstName ? `"Welcome, ${firstName}!"` : "its name"}</p>
       <Textarea id="welcome" rows={4} maxLength={WELCOME_MAX} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="flex flex-wrap gap-2 pt-1">
         <Button size="sm" disabled={!text.trim() || text.trim() === saved || save.isPending}
-          onClick={() => save.mutate({ pageId: page.id, welcomeMessage: text.trim() === DEFAULT_WELCOME ? null : text })}>
+          onClick={() => save.mutate({ pageId: page.id, welcomeMessage: text.trim() === standard ? null : text })}>
           {save.isPending ? "Saving…" : "Save message"}
         </Button>
-        {text !== DEFAULT_WELCOME && <Button size="sm" variant="ghost" onClick={() => setText(DEFAULT_WELCOME)}>Use standard wording</Button>}
+        {text !== standard && <Button size="sm" variant="ghost" onClick={() => setText(standard)}>Use standard wording</Button>}
       </div>
     </div>
   );

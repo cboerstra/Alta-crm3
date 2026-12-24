@@ -1133,7 +1133,10 @@ export type ApiKeyEvent = typeof apiKeyEvents.$inferSelect;
 /** A real estate lead's private page of homes. The token in its link is the only way in. */
 export const propertyPages = mysqlTable("property_pages", {
   id: int("id").autoincrement().primaryKey(),
-  leadId: int("leadId").notNull().unique(),
+  /** Null for a base page: a master list of homes with a name and its own address, copied to clients' pages. */
+  leadId: int("leadId").unique(),
+  title: varchar("title", { length: 128 }),
+  slug: varchar("slug", { length: 128 }).unique(),
   token: varchar("token", { length: 64 }).notNull().unique(),
   isActive: boolean("isActive").default(true).notNull(),
   /** The welcome at the top of the page; null shows the standard wording. */

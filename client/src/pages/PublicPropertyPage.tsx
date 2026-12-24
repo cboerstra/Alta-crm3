@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ExternalLink, Loader2, Navigation } from "lucide-react";
+import type { inferRouterOutputs } from "@trpc/server";
+import type { AppRouter } from "../../../server/routers";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,14 +23,7 @@ export default function PublicPropertyPage({ token }: { token: string }) {
   const page = trpc.propertyPages.view.useQuery({ token }, { retry: 1 });
   const [name, setName] = useState(savedName);
 
-  useEffect(() => {
-    document.title = "Homes picked for you | Scott Boerstra, Equity Real Estate";
-    const robots = document.createElement("meta");
-    robots.name = "robots";
-    robots.content = "noindex, nofollow";
-    document.head.appendChild(robots);
-    return () => robots.remove();
-  }, []);
+  usePrivatePage("Homes picked for you");
 
   const rememberName = (value: string) => {
     setName(value);
@@ -62,77 +57,103 @@ export default function PublicPropertyPage({ token }: { token: string }) {
       {homes.length === 0 && <p className="py-10 text-center">Your homes are on the way. Check back soon.</p>}
 
       <div className="space-y-8">
-        {homes.map((home) => {
-          const facts = homeFacts(home);
-          const listing = listingLink(home);
-          return (
-            <article key={home.id} className="fb-card pp-home" aria-labelledby={`home-${home.id}`}>
-              <div className="relative">
-                <HomePicture home={home} streetViewKey={streetViewKey} />
-                <span className={`pp-status pp-${home.status}`}>{HOME_STATUS_LABELS[home.status]}</span>
-              </div>
-              <div className="pp-body">
-                <h2 id={`home-${home.id}`}>{home.address}</h2>
-                <div className="pp-summary">
-                  <div>
-                    {home.price != null && <p className="pp-price">${home.price.toLocaleString("en-US")}</p>}
-                    {facts && <p className="pp-facts">{facts}</p>}
-                  </div>
-                  {home.listingBroker && (
-                    <div className="pp-broker">
-                      {home.brokerLogoUrl && <img src={home.brokerLogoUrl} alt="" />}
-                      <p>Listing courtesy of<strong>{home.listingBroker}</strong></p>
-                    </div>
-                  )}
-                </div>
-                {home.details && <p className="pp-details">{home.details}</p>}
-                <div className="flex flex-wrap gap-3 pt-1">
-                  {listing && (
-                    <Button asChild className="tour-primary">
-                      <a href={listing} target="_blank" rel="noopener noreferrer"><ExternalLink /> Photos and listing</a>
-                    </Button>
-                  )}
-                  <Button asChild variant="outline" className="pp-outline">
-                    <a href={directionsUrl(home.address)} target="_blank" rel="noopener noreferrer"><Navigation /> Directions</a>
-                  </Button>
-                </div>
-                {home.mlsNumber && <p className="pp-source">MLS# {home.mlsNumber}</p>}
-              </div>
-
-              <div className="pp-notes">
-                <h3>Your notes on this home</h3>
-                {home.comments.length > 0 && (
-                  <ul>
-                    {home.comments.map((c) => (
-                      <li key={c.id} className={c.author === "staff" ? "pp-staff" : undefined}>
-                        <p className="pp-by">
-                          <strong>{c.authorName}</strong>{" "}
-                          <time dateTime={new Date(c.createdAt).toISOString()}>
-                            {new Date(c.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                          </time>
-                        </p>
-                        <p className="pp-text">{c.body}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <CommentForm token={token} homeId={home.id} name={name} onName={rememberName} />
-              </div>
-            </article>
-          );
-        })}
+        {homes.map((home) => (
+          <HomeCard key={home.id} home={home} streetViewKey={streetViewKey}>
+            <div className="pp-notes">
+              <h3>Your notes on this home</h3>
+              {home.comments.length > 0 && (
+                <ul>
+                  {home.comments.map((c) => (
+                    <li key={c.id} className={c.author === "staff" ? "pp-staff" : undefined}>
+                      <p className="pp-by">
+                        <strong>{c.authorName}</strong>{" "}
+                        <time dateTime={new Date(c.createdAt).toISOString()}>
+                          {new Date(c.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                        </time>
+                      </p>
+                      <p className="pp-text">{c.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <CommentForm token={token} homeId={home.id} name={name} onName={rememberName} />
+            </div>
+          </HomeCard>
+        ))}
       </div>
 
-      <p className="pp-legal">
-        Prices and availability can change. Information is deemed reliable but not guaranteed.
-        {streetViewKey && (
-          <> Street View images are subject to the{" "}
-            <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps terms</a> and{" "}
-            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</>
-        )}
-      </p>
+      <HomesLegal streetView={!!streetViewKey} />
     </TourBookingShell>
   );
+}
+
+type PublicHome = NonNullable<inferRouterOutputs<AppRouter>["propertyPages"]["viewBase"]>["homes"][number];
+
+/** One home: picture, price, facts, brokerage and links. Anything passed in goes below, such as the comments. */
+export function HomeCard({ home, streetViewKey, children }: { home: PublicHome; streetViewKey: string | null; children?: ReactNode }) {
+  const facts = homeFacts(home);
+  const listing = listingLink(home);
+  return (
+    <article className="fb-card pp-home" aria-labelledby={`home-${home.id}`}>
+      <div className="relative">
+        <HomePicture home={home} streetViewKey={streetViewKey} />
+        <span className={`pp-status pp-${home.status}`}>{HOME_STATUS_LABELS[home.status]}</span>
+      </div>
+      <div className="pp-body">
+        <h2 id={`home-${home.id}`}>{home.address}</h2>
+        <div className="pp-summary">
+          <div>
+            {home.price != null && <p className="pp-price">${home.price.toLocaleString("en-US")}</p>}
+            {facts && <p className="pp-facts">{facts}</p>}
+          </div>
+          {home.listingBroker && (
+            <div className="pp-broker">
+              {home.brokerLogoUrl && <img src={home.brokerLogoUrl} alt="" />}
+              <p>Listing courtesy of<strong>{home.listingBroker}</strong></p>
+            </div>
+          )}
+        </div>
+        {home.details && <p className="pp-details">{home.details}</p>}
+        <div className="flex flex-wrap gap-3 pt-1">
+          {listing && (
+            <Button asChild className="tour-primary">
+              <a href={listing} target="_blank" rel="noopener noreferrer"><ExternalLink /> Photos and listing</a>
+            </Button>
+          )}
+          <Button asChild variant="outline" className="pp-outline">
+            <a href={directionsUrl(home.address)} target="_blank" rel="noopener noreferrer"><Navigation /> Directions</a>
+          </Button>
+        </div>
+        {home.mlsNumber && <p className="pp-source">MLS# {home.mlsNumber}</p>}
+      </div>
+      {children}
+    </article>
+  );
+}
+
+export function HomesLegal({ streetView }: { streetView: boolean }) {
+  return (
+    <p className="pp-legal">
+      Prices and availability can change. Information is deemed reliable but not guaranteed.
+      {streetView && (
+        <> Street View images are subject to the{" "}
+          <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps terms</a> and{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</>
+      )}
+    </p>
+  );
+}
+
+/** Sets the tab's title and keeps the page out of search engines. */
+export function usePrivatePage(title: string) {
+  useEffect(() => { document.title = `${title} | Scott Boerstra, Equity Real Estate`; }, [title]);
+  useEffect(() => {
+    const robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex, nofollow";
+    document.head.appendChild(robots);
+    return () => robots.remove();
+  }, []);
 }
 
 function CommentForm({ token, homeId, name, onName }: { token: string; homeId: number; name: string; onName: (name: string) => void }) {
