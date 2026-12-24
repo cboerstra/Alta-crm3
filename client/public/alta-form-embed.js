@@ -221,6 +221,9 @@
       source: form.getAttribute("data-source") || "website_form",
     };
     if (fields.loanType) payload.loanType = fields.loanType;
+    // On a CRM landing page, say which one so the lead is filed under it.
+    var page = /^\/lp\/([^\/]+)/.exec(window.location.pathname);
+    if (page) payload.pageSlug = page[1];
 
     renderStatus(form, "", null);
     setSubmitting(form, true);
