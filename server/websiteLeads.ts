@@ -30,6 +30,7 @@ import { alertAdminsOfLead } from "./adminAlerts";
 import { safeEqual } from "./_core/security";
 import { Router } from "express";
 import { createLead, getLandingPageBySlug, logActivity, notifyAdminsBySms } from "./db";
+import { queuePageConfirmation } from "./landingConfirmation";
 import { getPublicBaseUrl } from "./meta/publisher";
 import { isWebsiteOrigin, siteBaseUrl } from "./websites";
 import { notifyOwner } from "./_core/notification";
@@ -182,6 +183,13 @@ export function registerWebsiteLeadRoute(app: Router) {
         title: "Lead captured from website",
         content: noteLines.join("\n"),
       });
+
+      // ── The landing page's own confirmation email and PDF ───────────────────
+      // The lead is already saved, so a problem here must not fail the form.
+      if (from) {
+        await queuePageConfirmation(from.page, { id: leadId, firstName: firstName.trim(), lastName: lastName.trim() })
+          .catch((err) => console.error("[WebsiteLead] Confirmation email failed:", err));
+      }
 
       // ── 10DLC: send opt-in confirmation SMS if consent given ────────────────
       if (smsConsent && phone?.trim()) {
