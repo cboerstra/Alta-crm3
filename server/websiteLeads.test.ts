@@ -3,13 +3,19 @@ import express from "express";
 import type { AddressInfo } from "net";
 import type { Server } from "http";
 
+const createEmailReminder = vi.fn(async (_email: any) => {});
 const createLead = vi.fn(async (_lead: any) => 7);
 vi.mock("./db", () => ({
   createLead: (lead: any) => createLead(lead),
+  createEmailReminder: (email: any) => createEmailReminder(email),
+  getLandingPageLogos: async () => [],
   logActivity: vi.fn(async () => {}),
   notifyAdminsBySms: vi.fn(async () => {}),
   getLandingPageBySlug: async (slug: string) =>
-    slug === "homes" ? { id: 5, title: "Homes", isActive: true, hostSite: "freehomesearchutah", campaignTag: null }
+    slug === "homes" ? { id: 5, title: "Homes", isActive: true, hostSite: "freehomesearchutah", campaignTag: null,
+        confirmationEmailSubject: "Your list, {{firstName}}", confirmationEmailBody: "Hi {{fullName}}", confirmationPdfUrl: "/uploads/list.pdf" }
+    : slug === "quiet" ? { id: 8, title: "Quiet", isActive: true, hostSite: "freehomesearchutah", confirmationEmailSubject: null }
+    : slug === "webinar" ? { id: 9, title: "Webinar", isActive: true, webinarId: 3, hostSite: "freehomesearchutah", confirmationEmailSubject: "S" }
     : slug === "off" ? { id: 6, title: "Off", isActive: false, hostSite: "freehomesearchutah" }
     : undefined,
 }));
@@ -37,7 +43,7 @@ beforeAll(async () => {
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/website-lead`;
 });
 afterAll(() => { server.close(); vi.unstubAllEnvs(); });
-beforeEach(() => createLead.mockClear());
+beforeEach(() => { createLead.mockClear(); createEmailReminder.mockClear(); });
 
 const allowedFor = async (origin: string) =>
   (await fetch(url, { method: "OPTIONS", headers: { Origin: origin } })).headers.get("access-control-allow-origin");
@@ -64,6 +70,23 @@ describe("website lead form", () => {
     const lead = createLead.mock.calls[0][0];
     expect(lead).toMatchObject({ leadType: "mortgage", campaign: "altamortgagegroup.net" });
     expect(lead.landingPageId).toBeUndefined();
+  });
+
+  it("queues the page's confirmation email with its PDF", async () => {
+    await send({ pageSlug: "homes" });
+    expect(createEmailReminder).toHaveBeenCalledTimes(1);
+    expect(createEmailReminder.mock.calls[0][0]).toMatchObject({ leadId: 7, subject: "Your list, Ann", attachmentUrl: "/uploads/list.pdf" });
+    expect(createEmailReminder.mock.calls[0][0].body).toContain("Hi Ann Lee");
+  });
+
+  it.each([undefined, "off", "quiet", "webinar"])("sends no confirmation email for page %s", async (pageSlug) => {
+    expect((await send({ pageSlug })).status).toBe(200);
+    expect(createEmailReminder).not.toHaveBeenCalled();
+  });
+
+  it("still saves the lead when the email can't be queued", async () => {
+    createEmailReminder.mockRejectedValueOnce(new Error("down"));
+    expect(await (await send({ pageSlug: "homes" })).json()).toEqual({ success: true, leadId: 7 });
   });
 
   it("still refuses a wrong key", async () => {

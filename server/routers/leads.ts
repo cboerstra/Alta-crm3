@@ -16,14 +16,8 @@ import { trackCapturedLead, reportLeadConversion } from "../meta/leadTracking";
 import { runTrigger } from "../automations/engine";
 import { LEAD_TYPES } from "@shared/leadType";
 import { findSearchHome } from "../propertyPages";
+import { queuePageConfirmation } from "../landingConfirmation";
 import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
-
-/** Plain text typed in the editor keeps its line breaks once a logo makes the email HTML. */
-export function plainTextToHtml(text: string): string {
-  if (/<[a-z][\s\S]*>/i.test(text)) return text;
-  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7;color:#333;max-width:600px;">${escaped.replace(/\n/g, "<br>")}</div>`;
-}
 
 const stageEnum = z.enum([
   "new_lead", "registered", "attended", "no_show",
@@ -454,26 +448,7 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
           }
         }
       } else {
-        // Non-webinar landing page: send confirmation email
-        if (page.confirmationEmailSubject) {
-          const resolveNonWebinar = (tpl: string) => tpl
-            .replace(/\{\{firstName\}\}/g, input.firstName)
-            .replace(/\{\{lastName\}\}/g, input.lastName)
-            .replace(/\{\{fullName\}\}/g, `${input.firstName} ${input.lastName}`);
-          const nonWebinarLogoUrls = await getLandingPageLogos(page.id);
-          const nonWebinarLogoHtml = nonWebinarLogoUrls.length > 0
-            ? `<div style="text-align:center;margin-bottom:16px;">${nonWebinarLogoUrls.map(url => `<img src="${url}" alt="" style="height:${(page as any).logoSize ?? 64}px;max-width:100%;object-fit:contain;" />`).join(" ")}</div>`
-            : "";
-          await createEmailReminder({
-            leadId: id,
-            webinarId: 0,
-            type: "registration_confirmation",
-            scheduledAt: new Date(),
-            subject: resolveNonWebinar(page.confirmationEmailSubject),
-            body: nonWebinarLogoHtml + plainTextToHtml(resolveNonWebinar(page.confirmationEmailBody ?? "Thank you for your interest!")),
-            attachmentUrl: page.confirmationPdfUrl ?? undefined,
-          });
-        }
+        await queuePageConfirmation(page, { id, firstName: input.firstName, lastName: input.lastName });
       }
 
       // Notify owner about new lead (Manus platform notification)
