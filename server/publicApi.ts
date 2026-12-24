@@ -78,10 +78,11 @@ export function publicLead(l: Lead) {
   };
 }
 
-function requireScope(scope: ApiScope) {
+/** Lets a request through when its key has any one of these permissions. */
+function requireScope(...scopes: ApiScope[]) {
   return (req: AuthedRequest, res: Response, next: NextFunction) => {
-    if (!req.apiKey || !scopesOf(req.apiKey).includes(scope)) {
-      res.status(403).json({ error: `This API key doesn't have the ${scope} permission.` });
+    if (!req.apiKey || !scopesOf(req.apiKey).some((s) => scopes.includes(s))) {
+      res.status(403).json({ error: `This API key doesn't have the ${scopes.join(" or ")} permission.` });
       return;
     }
     next();

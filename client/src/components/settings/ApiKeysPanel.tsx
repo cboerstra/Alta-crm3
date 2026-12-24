@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 type Scope =
   | "leads:write" | "leads:read"
-  | "media:write" | "landing_pages:read" | "landing_pages:write"
+  | "media:write" | "landing_pages:read" | "landing_pages:write" | "landing_pages:edit"
   | "campaigns:write" | "campaigns:publish" | "campaigns:read" | "campaigns:delivery";
 
 /** Permission checkboxes, grouped the way people think about them. */
@@ -34,7 +34,8 @@ const GROUPS: { title: string; items: { value: Scope; label: string; hint?: stri
   {
     title: "Landing pages",
     items: [
-      { value: "landing_pages:write", label: "Create landing pages" },
+      { value: "landing_pages:write", label: "Create landing pages", hint: "Includes editing" },
+      { value: "landing_pages:edit", label: "Edit landing pages", hint: "Find and change pages you already have; can't create or delete" },
       { value: "landing_pages:read", label: "Read landing pages" },
     ],
   },
@@ -49,7 +50,7 @@ const GROUPS: { title: string; items: { value: Scope; label: string; hint?: stri
 const LABEL: Record<string, string> = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.value, i.label])));
 const AGENT_PRESET: Scope[] = [
   "media:write", "campaigns:write", "campaigns:publish", "campaigns:read", "campaigns:delivery",
-  "landing_pages:write", "landing_pages:read",
+  "landing_pages:write", "landing_pages:edit", "landing_pages:read",
 ];
 const SPENDS: Scope[] = ["campaigns:write", "campaigns:delivery"];
 
@@ -107,7 +108,12 @@ export default function ApiKeysPanel() {
     onError: (e) => toast.error(e.message),
   });
 
-  const toggle = (s: Scope, on: boolean) => setScopes((prev) => (on ? Array.from(new Set([...prev, s])) : prev.filter((x) => x !== s)));
+  // A key that can create landing pages can also edit them.
+  const included = (s: Scope) => s === "landing_pages:edit" && scopes.includes("landing_pages:write");
+  const toggle = (s: Scope, on: boolean) => setScopes((prev) => {
+    if (!on) return prev.filter((x) => x !== s);
+    return Array.from(new Set([...prev, s, ...(s === "landing_pages:write" ? ["landing_pages:edit" as const] : [])]));
+  });
   const base = typeof window !== "undefined" ? window.location.origin : "https://altamortgagecrm.net";
   const example = `curl -X POST ${base}/api/v1/campaigns \\
   -H "Authorization: Bearer YOUR_API_KEY" \\
@@ -155,7 +161,7 @@ export default function ApiKeysPanel() {
                   <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{g.title}</legend>
                   {g.items.map((s) => (
                     <label key={s.value} className="flex items-start gap-2 text-sm">
-                      <Checkbox className="mt-0.5" checked={scopes.includes(s.value)} onCheckedChange={(on) => toggle(s.value, !!on)} />
+                      <Checkbox className="mt-0.5" checked={scopes.includes(s.value)} disabled={included(s.value)} onCheckedChange={(on) => toggle(s.value, !!on)} />
                       <span>
                         {s.label}
                         {s.hint && <span className="block text-xs text-muted-foreground">{s.hint}</span>}
@@ -258,7 +264,7 @@ export default function ApiKeysPanel() {
           </p>
           <ul className="text-xs text-muted-foreground list-disc pl-5 space-y-0.5">
             <li><b>Create ads:</b> <code>POST /files</code> (image, MP4/MOV Reel, HTML or PDF; add <code>campaignId</code> to file it in the campaign's folder). Returns the <code>url</code> to use as <code>creative.imageUrl</code>, <code>videoUrl</code> or <code>thumbnailUrl</code>.</li>
-            <li><b>Landing pages:</b> <code>GET/POST /landing-pages</code>, <code>GET/PATCH /landing-pages/ID</code>, <code>GET /websites</code>.</li>
+            <li><b>Landing pages:</b> <code>GET/POST /landing-pages</code>, <code>GET /landing-pages/ID</code>, <code>GET /websites</code>. To edit one, <code>PATCH /landing-pages/ID</code> with only what changes, such as <code>{'{"headline":"New headline"}'}</code>.</li>
             <li><b>Campaigns:</b> <code>GET/POST /campaigns</code>, <code>GET/PATCH /campaigns/ID</code>, <code>GET /audiences</code>, <code>GET /sequences</code>.</li>
             <li><b>Meta:</b> <code>POST /campaigns/ID/publish</code> (arrives paused), <code>POST /campaigns/ID/start</code> (waits for your approval), <code>/pause</code>, <code>/stop</code>.</li>
             <li><b>Stats:</b> <code>GET /campaigns/ID</code> (daily spend, clicks, leads), <code>POST /campaigns/ID/sync-stats</code> or <code>POST /stats/sync</code> to refresh from Meta.</li>
