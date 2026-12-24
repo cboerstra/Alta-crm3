@@ -153,7 +153,12 @@
       "postcss-selector-parser@6": "^7.1.8",
       "postcss-selector-parser@7": "^7.1.8",
       "form-data@4": "^4.0.7",
-      "path-to-regexp@0": "^0.1.13"
+      "path-to-regexp@0": "^0.1.13",
+      "hast-util-from-html@2": "^2.1.0",
+      "hast-util-raw@9": "^9.2.2",
+      "parse5@8": "^8.1.1",
+      "es-toolkit@1": "^1.53.1",
+      "semver@6": "^6.3.2"
     },
     "onlyBuiltDependencies": [
       "@tailwindcss/oxide",
