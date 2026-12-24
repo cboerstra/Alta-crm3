@@ -131,6 +131,12 @@ export async function findActiveBasePage(slug: string) {
   return page ?? null;
 }
 
+export async function basePageSlugTaken(slug: string) {
+  const db = await requireDb();
+  const [page] = await db.select({ id: propertyPages.id }).from(propertyPages).where(eq(propertyPages.slug, slug)).limit(1);
+  return !!page;
+}
+
 /** What a visitor to a base page receives: its homes, with no client and no comments. */
 export async function getPublicBasePage(slug: string) {
   const page = await findActiveBasePage(slug);
@@ -142,6 +148,22 @@ export async function getPublicBasePage(slug: string) {
     streetViewKey,
     homes: homes.filter((h) => !h.isHidden).map(publicHome),
   };
+}
+
+const forSale = (h: { isHidden: boolean; status: string }) => !h.isHidden && (h.status === "active" || h.status === "under_contract");
+
+/** What a visitor to a Home Filter Search landing page receives: the base page's homes still on the market. */
+export async function getSearchHomes(basePageId: number) {
+  const [homes, streetViewKey] = await Promise.all([homesAndComments(basePageId), getStreetViewKey()]);
+  return { streetViewKey, homes: homes.filter(forSale).map(publicHome) };
+}
+
+/** The home a visitor asked about, if that search page really shows it. */
+export async function findSearchHome(basePageId: number, homeId: number) {
+  const db = await requireDb();
+  const [home] = await db.select().from(propertyHomes)
+    .where(and(eq(propertyHomes.id, homeId), eq(propertyHomes.pageId, basePageId))).limit(1);
+  return home && forSale(home) ? home : null;
 }
 
 /** Copies a base page's visible homes to the end of a client's page, skipping any already there. */

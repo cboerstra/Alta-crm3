@@ -212,9 +212,11 @@ export const landingPages = mysqlTable("landing_pages", {
   slug: varchar("slug", { length: 128 }).notNull().unique(),
   // Page type: what audience this landing page targets
   pageType: mysqlEnum("pageType", ["re_agent", "past_mortgage", "prospective_mortgage", "prospective_re_client"]).default("prospective_mortgage").notNull(),
-  // Purpose: webinar registration or advertising/lead capture
-  purpose: mysqlEnum("purpose", ["webinar", "advertising"]).default("advertising").notNull(),
+  // Purpose: webinar registration, advertising/lead capture, or searching a base page's homes
+  purpose: mysqlEnum("purpose", ["webinar", "advertising", "home_search"]).default("advertising").notNull(),
   // Which domain hosts this page
+  /** property_pages.id whose homes a "home_search" page shows. */
+  basePageId: int("basePageId"),
   /** websites.siteKey of the domain this page is served on. */
   hostSite: varchar("hostSite", { length: 64 }).default("altamortgagecrm").notNull(),
   headline: text("headline"),

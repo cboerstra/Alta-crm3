@@ -2,7 +2,7 @@
 // button, the consent line, and the confirmation email a lead receives.
 // Only a webinar page talks about registering; everything else is a request.
 
-export type PageGoal = "webinar" | "property" | "consultation" | "info";
+export type PageGoal = "webinar" | "property" | "home_search" | "consultation" | "info";
 
 export type GoalPreset = {
   label: string;
@@ -16,6 +16,11 @@ export type GoalPreset = {
 const SIGNOFF = `Scott Boerstra
 Alta Mortgage Group · NMLS 565137 · Scott Boerstra NMLS 258624
 (801) 628-9400
+Equal Housing Opportunity`;
+
+const REAL_ESTATE_SIGNOFF = `Scott Boerstra
+Equity Real Estate · License # 5452345-SA00
+(801) 628-9400 · sboerstra@gmail.com
 Equal Housing Opportunity`;
 
 export const WEBINAR_EMAIL_SUBJECT = "You're Registered — {{webinarTitle}}";
@@ -74,6 +79,20 @@ Thanks for asking about this home. I'll send you the full details and the specia
 If you'd like to see the home or talk through the numbers sooner, just reply to this email or call me at (801) 628-9400.
 
 ${SIGNOFF}`,
+  },
+  home_search: {
+    label: "Home filter search",
+    hint: "Visitors filter your homes and ask about one.",
+    ctaText: "Send My Request",
+    optInLabel: "I agree to be contacted about this home and similar homes",
+    confirmationEmailSubject: "Your home request",
+    confirmationEmailBody: `Hi {{firstName}},
+
+Thanks for asking about a home on our search page. I'll get back to you shortly with the details, usually the same day.
+
+If you'd like to see it in person, or want homes like it, just reply to this email or call or text me at (801) 628-9400.
+
+${REAL_ESTATE_SIGNOFF}`,
   },
   consultation: {
     label: "Consultation / quote request",

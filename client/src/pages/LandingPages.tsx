@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { IntegrateCodeDialog } from "@/components/IntegrateCodeDialog";
 import { useWebsites } from "@/lib/websites";
+import { Link } from "wouter";
+import { PURPOSE_LABELS, type LandingPurpose } from "@shared/homeSearch";
 import { HOMEBUYER_QUIZ_TEMPLATE_KEY, quizAvailableOn } from "@shared/landingHosts";
 
 const ALL_FORM_FIELDS = [
@@ -55,7 +57,9 @@ type FormState = {
   smsConsentEnabled: boolean;
   headScripts: string;
   pageType: "re_agent" | "past_mortgage" | "prospective_mortgage" | "prospective_re_client";
-  purpose: "webinar" | "advertising";
+  purpose: LandingPurpose;
+  /** Home Filter Search pages: the base page whose homes visitors filter. */
+  basePageId: number | null;
   hostSite: string;
 };
 
@@ -80,6 +84,7 @@ const defaultForm: FormState = {
   headScripts: "",
   pageType: "prospective_mortgage",
   purpose: "advertising",
+  basePageId: null,
   hostSite: "altamortgagecrm",
 };
 
@@ -492,6 +497,7 @@ export default function LandingPages() {
       confirmationEmailBody: page.confirmationEmailBody || goalPreset.confirmationEmailBody,
       pageType: page.pageType || "prospective_mortgage",
       purpose: page.purpose || "advertising",
+      basePageId: page.basePageId ?? null,
       hostSite: page.hostSite || "altamortgagecrm",
     });
     setArtworkPreview(page.artworkUrl || null);
@@ -598,6 +604,15 @@ export default function LandingPages() {
     if (pdfRef.current) pdfRef.current.value = "";
   };
 
+  const isHomeSearch = form.purpose === "home_search";
+  const basePages = trpc.propertyPages.basePages.useQuery(undefined, { enabled: isHomeSearch });
+  /** Picking Home Filter Search also swaps in its wording for the button, consent line and email. */
+  const withPurpose = (prev: FormState, purpose: LandingPurpose): FormState => {
+    if (purpose !== "home_search") return { ...prev, purpose };
+    const { ctaText, optInLabel, confirmationEmailSubject, confirmationEmailBody } = GOAL_PRESETS.home_search;
+    return { ...prev, purpose, pageGoal: "home_search", webinarId: undefined, ctaText, optInLabel, confirmationEmailSubject, confirmationEmailBody };
+  };
+
   const toggleField = (key: string) => {
     const field = ALL_FORM_FIELDS.find(f => f.key === key);
     if (field?.required) return;
@@ -644,8 +659,9 @@ export default function LandingPages() {
     if (!editId && !form.slug.trim()) errors.slug = "URL slug is required";
     if (!editId && form.slug && !/^[a-z0-9-]+$/.test(form.slug)) errors.slug = "Slug can only contain lowercase letters, numbers, and hyphens";
     if (!form.headline.trim()) errors.headline = "Headline is required";
+    if (form.purpose === "home_search" && !form.basePageId) errors.basePageId = "Choose which homes to show";
     return errors;
-  }, [form.title, form.slug, form.headline, editId]);
+  }, [form.title, form.slug, form.headline, form.purpose, form.basePageId, editId]);
 
   const isFormValid = Object.keys(validationErrors).length === 0;
   const showError = (field: string) => (submitAttempted || touched[field]) && validationErrors[field];
@@ -672,6 +688,7 @@ export default function LandingPages() {
         headScripts: form.headScripts.trim() || null,
         pageType: form.pageType,
         purpose: form.purpose,
+        basePageId: form.purpose === "home_search" ? form.basePageId : null,
         hostSite: form.hostSite,
       });
     } else {
@@ -679,6 +696,7 @@ export default function LandingPages() {
         title: form.title, slug: form.slug,
         pageType: form.pageType,
         purpose: form.purpose,
+        basePageId: form.purpose === "home_search" ? form.basePageId : null,
         hostSite: form.hostSite,
         headline: form.headline || undefined, subheadline: form.subheadline || undefined,
         bodyText: form.bodyText || undefined, ctaText: form.ctaText || undefined,
@@ -801,6 +819,19 @@ export default function LandingPages() {
                     <p className="font-semibold text-sm">Advertising / Lead Capture</p>
                     <p className="text-xs text-muted-foreground mt-1">General lead capture from ads, social media, or direct outreach</p>
                   </button>
+                  {form.pageType === "prospective_re_client" && (
+                    <button
+                      onClick={() => {
+                        setForm(prev => withPurpose(prev, "home_search"));
+                        setCreateStep("form");
+                      }}
+                      className="p-4 rounded-lg border-2 text-left transition-all hover:border-brand-green hover:shadow-md border-muted"
+                    >
+                      <span className="text-2xl block mb-2">🔎</span>
+                      <p className="font-semibold text-sm">Home Filter Search</p>
+                      <p className="text-xs text-muted-foreground mt-1">Buyers filter your homes by price, beds, baths, size and city, then ask about one</p>
+                    </button>
+                  )}
                   {quizAvailableOn(form.hostSite) && (
                     <button
                       disabled={!quizTemplate || createQuizPage.isPending}
@@ -843,7 +874,7 @@ export default function LandingPages() {
                 </Badge>
                 <span>/</span>
                 <Badge variant="outline" className="text-[10px]">
-                  {form.purpose === "webinar" ? "Webinar" : "Advertising"}
+                  {PURPOSE_LABELS[form.purpose]}
                 </Badge>
                 <span>/</span>
                 <Badge variant="outline" className="text-[10px]">
@@ -879,7 +910,7 @@ export default function LandingPages() {
               <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="content" className="relative">
                   Content
-                  {submitAttempted && (validationErrors.title || validationErrors.slug || validationErrors.headline) && (
+                  {submitAttempted && (validationErrors.title || validationErrors.slug || validationErrors.headline || validationErrors.basePageId) && (
                     <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-red-500 border-2 border-background" />
                   )}
                 </TabsTrigger>
@@ -951,14 +982,17 @@ export default function LandingPages() {
                 {editId && (
                   <p className="text-xs text-muted-foreground -mt-2">Slug is locked after creation to preserve existing links.</p>
                 )}
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="min-w-0">
                     <Label className="flex items-center">Audience <RequiredStar /></Label>
                     <Select value={form.pageType} onValueChange={(v: any) => {
                       const suggestedHost = v === "prospective_re_client" ? "freehomesearchutah" : "altamortgagecrm";
-                      setForm(prev => ({ ...prev, pageType: v, hostSite: suggestedHost }));
+                      setForm(prev => ({
+                        ...prev, pageType: v, hostSite: suggestedHost,
+                        purpose: prev.purpose === "home_search" && v !== "prospective_re_client" ? "advertising" : prev.purpose,
+                      }));
                     }}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="prospective_mortgage">Prosp. Mortgage</SelectItem>
                         <SelectItem value="past_mortgage">Past Mortgage</SelectItem>
@@ -967,26 +1001,46 @@ export default function LandingPages() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <Label>Purpose</Label>
-                    <Select value={form.purpose} onValueChange={(v: any) => setForm(prev => ({ ...prev, purpose: v }))}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    <Select value={form.purpose} onValueChange={(v) => setForm(prev => withPurpose(prev, v as LandingPurpose))}>
+                      <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="webinar">Webinar</SelectItem>
                         <SelectItem value="advertising">Advertising</SelectItem>
+                        {form.pageType === "prospective_re_client" && <SelectItem value="home_search">Home Filter Search</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <Label>Host Site</Label>
                     <Select value={form.hostSite} onValueChange={(v: any) => setForm(prev => ({ ...prev, hostSite: v }))}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {websites.sites.map((w) => <SelectItem key={w.siteKey} value={w.siteKey}>{w.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
+                {isHomeSearch && (
+                  <div className="space-y-1.5 rounded-lg border p-3">
+                    <Label className="flex items-center">Homes to show <RequiredStar /></Label>
+                    {basePages.data?.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">You don't have a base page yet. <Link href="/property-pages" className="underline">Create one in Property Pages</Link> first.</p>
+                    ) : (
+                      <Select value={form.basePageId ? String(form.basePageId) : ""} onValueChange={(v) => setForm(prev => ({ ...prev, basePageId: Number(v) }))}>
+                        <SelectTrigger aria-label="Homes to show"><SelectValue placeholder={basePages.isLoading ? "Loading…" : "Choose a base page"} /></SelectTrigger>
+                        <SelectContent>
+                          {basePages.data?.map((b) => <SelectItem key={b.id} value={String(b.id)}>{b.title} ({b.homes} {b.homes === 1 ? "home" : "homes"})</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    {showError("basePageId") && <FieldError message={validationErrors.basePageId} />}
+                    <p className="text-xs text-muted-foreground">
+                      Active and under-contract homes appear, and changes to the base page show here right away. The page uses the FreeHomeSearchUtah design, so uploaded backgrounds, logos and colors aren't used.
+                    </p>
+                  </div>
+                )}
                 <div>
                   <Label className="flex items-center">Headline <RequiredStar /></Label>
                   <Input
@@ -1897,7 +1951,7 @@ export default function LandingPages() {
                         )}
                         {(page as any).purpose && (
                           <Badge variant="outline" className="text-[10px]">
-                            {(page as any).purpose === "webinar" ? "Webinar" : "Ad/Lead Capture"}
+                            {page.purpose === "advertising" ? "Ad/Lead Capture" : PURPOSE_LABELS[page.purpose]}
                           </Badge>
                         )}
                         {(page as any).hostSite && (

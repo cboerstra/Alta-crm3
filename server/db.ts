@@ -267,6 +267,15 @@ async function inferLeadType(data: InsertLead): Promise<LeadType | null> {
   return leadTypeForPage(page?.pageType);
 }
 
+/** The newest lead this landing page already brought in for an email address. */
+export async function findLeadForPage(landingPageId: number, email: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const [lead] = await db.select({ id: leads.id }).from(leads)
+    .where(and(eq(leads.landingPageId, landingPageId), eq(leads.email, email))).orderBy(desc(leads.id)).limit(1);
+  return lead ?? null;
+}
+
 export async function createLead(data: InsertLead) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
@@ -1593,6 +1602,8 @@ export async function runAutoMigrations(): Promise<void> {
     // Base property pages: a name and address instead of a lead
     { table: "property_pages", column: "title", sql: "ALTER TABLE `property_pages` ADD COLUMN `title` varchar(128) NULL" },
     { table: "property_pages", column: "slug", sql: "ALTER TABLE `property_pages` ADD COLUMN `slug` varchar(128) NULL UNIQUE" },
+    // Home Filter Search landing pages: the base page whose homes they show
+    { table: "landing_pages", column: "basePageId", sql: "ALTER TABLE `landing_pages` ADD COLUMN `basePageId` int NULL" },
     // API keys: spending caps and agent start requests
     { table: "api_keys", column: "maxDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxDailyBudget` decimal(10,2) DEFAULT NULL" },
     { table: "api_keys", column: "maxTotalDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxTotalDailyBudget` decimal(10,2) DEFAULT NULL" },
@@ -2201,6 +2212,12 @@ export async function runAutoMigrations(): Promise<void> {
         console.error(`[Auto-Migration] ${t.name} table:`, msg);
       }
     }
+  }
+
+  try {
+    await (db as any).execute("ALTER TABLE `landing_pages` MODIFY COLUMN `purpose` ENUM('webinar','advertising','home_search') NOT NULL DEFAULT 'advertising'");
+  } catch (err) {
+    console.error("[Auto-Migration] landing_pages.purpose:", err instanceof Error ? err.message : String(err));
   }
 
   // Base property pages belong to no lead.
