@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { alertAdminsOfLead } from "../adminAlerts";
 import { getLeadById, logActivity } from "../db";
 import {
-  assertCommentAllowed, findActivePage, getClientPage, getStaffPage, getStreetViewKey,
-  listBrokerages, newToken, nextSortOrder, reorderHomes, requireDb, saveBrokerLogo,
+  assertCommentAllowed, copyHomes, findActivePage, getClientPage, getPublicBasePage, getStaffBasePage, getStaffPage, getStreetViewKey,
+  listBasePages, listBrokerages, newToken, nextSortOrder, reorderHomes, requireDb, saveBrokerLogo,
 } from "../propertyPages";
 import { mapsSettings, propertyComments, propertyHomes, propertyPages } from "../../drizzle/schema";
-import { COMMENT_MAX, HOME_KINDS, HOME_STATUSES, WELCOME_MAX } from "@shared/propertyPage";
+import { COMMENT_MAX, HOME_KINDS, HOME_STATUSES, WELCOME_MAX, tokenFromSlug } from "@shared/propertyPage";
 
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
 const optionalNumber = (max: number) => z.number().min(0).max(max).nullish().transform((v) => v ?? null);
@@ -37,6 +37,9 @@ export const homeInput = z.object({
 const brokerLogoUrl = z.string().max(512).regex(UPLOADED, "Upload the logo again").nullable().optional();
 
 const token = z.string().regex(/^[0-9a-f]{32}$/);
+const baseSlug = z.string().trim().min(3, "Enter the page's address").max(128)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use only lowercase letters, numbers and single dashes in the address")
+  .refine((v) => !tokenFromSlug(v), "Choose a different address");
 const commentBody = z.string().trim().min(1, "Write a comment first").max(COMMENT_MAX);
 
 async function requireHome(homeId: number) {
@@ -48,20 +51,62 @@ async function requireHome(homeId: number) {
   return row;
 }
 
+/** The lead's page, made now if there isn't one yet. */
+async function ensureLeadPage(leadId: number, userId: number) {
+  const db = await requireDb();
+  const lead = await getLeadById(leadId);
+  if (!lead) throw new TRPCError({ code: "NOT_FOUND", message: "Lead not found" });
+  if (lead.leadType !== "real_estate") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Set the lead type to Real Estate first" });
+  }
+  const find = () => db.select({ id: propertyPages.id }).from(propertyPages).where(eq(propertyPages.leadId, leadId)).limit(1);
+  const [page] = await find();
+  if (page) return page.id;
+  await db.insert(propertyPages).values({ leadId, token: newToken() });
+  await logActivity({ leadId, userId, type: "system", title: "Property page created" });
+  return (await find())[0].id;
+}
+
+async function requireBasePage(pageId: number) {
+  const db = await requireDb();
+  const [page] = await db.select().from(propertyPages).where(and(eq(propertyPages.id, pageId), isNull(propertyPages.leadId))).limit(1);
+  if (!page) throw new TRPCError({ code: "NOT_FOUND", message: "That base page no longer exists" });
+  return page;
+}
+
 export const propertyPagesRouter = router({
   getByLead: protectedProcedure.input(z.object({ leadId: z.number() })).query(({ input }) => getStaffPage(input.leadId)),
 
   create: protectedProcedure.input(z.object({ leadId: z.number() })).mutation(async ({ input, ctx }) => {
-    const db = await requireDb();
-    const lead = await getLeadById(input.leadId);
-    if (!lead) throw new TRPCError({ code: "NOT_FOUND", message: "Lead not found" });
-    if (lead.leadType !== "real_estate") {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Set the lead type to Real Estate first" });
-    }
-    if (await getStaffPage(input.leadId)) return { success: true };
-    await db.insert(propertyPages).values({ leadId: input.leadId, token: newToken() });
-    await logActivity({ leadId: input.leadId, userId: ctx.user.id, type: "system", title: "Property page created" });
+    await ensureLeadPage(input.leadId, ctx.user.id);
     return { success: true };
+  }),
+
+  // ── Base pages: master lists of homes, copied to clients' pages ────────────
+  basePages: protectedProcedure.query(() => listBasePages()),
+  getBase: protectedProcedure.input(z.object({ pageId: z.number() })).query(({ input }) => getStaffBasePage(input.pageId)),
+
+  createBase: protectedProcedure
+    .input(z.object({ title: z.string().trim().min(1, "Name the page").max(128), slug: baseSlug }))
+    .mutation(async ({ input }) => {
+      const db = await requireDb();
+      const [taken] = await db.select({ id: propertyPages.id }).from(propertyPages).where(eq(propertyPages.slug, input.slug)).limit(1);
+      if (taken) throw new TRPCError({ code: "CONFLICT", message: "Another base page already uses that address" });
+      const [result] = await db.insert(propertyPages).values({ ...input, token: newToken() });
+      return { id: result.insertId };
+    }),
+
+  deleteBase: protectedProcedure.input(z.object({ pageId: z.number() })).mutation(async ({ input }) => {
+    const page = await requireBasePage(input.pageId);
+    const db = await requireDb();
+    await db.delete(propertyHomes).where(eq(propertyHomes.pageId, page.id));
+    await db.delete(propertyPages).where(eq(propertyPages.id, page.id));
+    return { success: true };
+  }),
+
+  copyToLead: protectedProcedure.input(z.object({ basePageId: z.number(), leadId: z.number() })).mutation(async ({ input, ctx }) => {
+    const base = await requireBasePage(input.basePageId);
+    return copyHomes(base.id, await ensureLeadPage(input.leadId, ctx.user.id));
   }),
 
   update: protectedProcedure
@@ -154,6 +199,8 @@ export const propertyPagesRouter = router({
   // ── The client's side: no sign-in, the link's token is the permission ──────
   view: publicProcedure.input(z.object({ token })).query(({ input }) => getClientPage(input.token)),
 
+  viewBase: publicProcedure.input(z.object({ slug: z.string().max(128) })).query(({ input }) => getPublicBasePage(input.slug)),
+
   comment: publicProcedure
     .input(z.object({ token, homeId: z.number(), name: z.string().trim().min(1, "Enter your name").max(80), body: commentBody }))
     .mutation(async ({ input }) => {
@@ -168,7 +215,7 @@ export const propertyPagesRouter = router({
         pageId: row.page.id, homeId: home.id, author: "client", authorName: input.name, body: input.body, createdAt: new Date(),
       });
 
-      const { leadId } = row.page;
+      const { leadId } = row;
       await logActivity({ leadId, type: "system", title: `${input.name} commented on ${home.address}`.slice(0, 250), content: input.body });
       const leadName = `${row.firstName} ${row.lastName}`.trim();
       alertAdminsOfLead({

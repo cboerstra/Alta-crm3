@@ -33,6 +33,9 @@ export function tokenFromSlug(slug: string | null | undefined): string | null {
   return SLUG.exec(slug ?? "")?.[1] ?? null;
 }
 
+/** Marks the HTML of a base page, so ordinary landing pages don't wait on a lookup. */
+export const BASE_PAGE_META = "property-base-page";
+
 const EQUITY_SITE = "https://scott-boerstra.equity.us";
 
 /** The listing on Scott's Equity site. It only finds land under "land", so the kind matters. */
@@ -72,6 +75,9 @@ export function homeFacts(h: Facts): string {
 }
 
 export const WELCOME_MAX = 2000;
+
+export const DEFAULT_BASE_WELCOME =
+  "Take a look at these homes. See one you like, or want something a little different? Call or text me anytime.";
 
 export const DEFAULT_WELCOME =
   "I picked these homes with you in mind. Take a look, then tell me what you like and what you don't in the notes under each one. " +

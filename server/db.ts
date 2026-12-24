@@ -1590,6 +1590,9 @@ export async function runAutoMigrations(): Promise<void> {
           ELSE NULL END, l.updatedAt = l.updatedAt
         WHERE l.leadType IS NULL`,
     },
+    // Base property pages: a name and address instead of a lead
+    { table: "property_pages", column: "title", sql: "ALTER TABLE `property_pages` ADD COLUMN `title` varchar(128) NULL" },
+    { table: "property_pages", column: "slug", sql: "ALTER TABLE `property_pages` ADD COLUMN `slug` varchar(128) NULL UNIQUE" },
     // API keys: spending caps and agent start requests
     { table: "api_keys", column: "maxDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxDailyBudget` decimal(10,2) DEFAULT NULL" },
     { table: "api_keys", column: "maxTotalDailyBudget", sql: "ALTER TABLE `api_keys` ADD COLUMN `maxTotalDailyBudget` decimal(10,2) DEFAULT NULL" },
@@ -1791,7 +1794,9 @@ export async function runAutoMigrations(): Promise<void> {
       name: "property_pages",
       sql: `CREATE TABLE IF NOT EXISTS property_pages (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        leadId INT NOT NULL UNIQUE,
+        leadId INT NULL UNIQUE,
+        title VARCHAR(128) NULL,
+        slug VARCHAR(128) NULL UNIQUE,
         token VARCHAR(64) NOT NULL UNIQUE,
         isActive BOOLEAN NOT NULL DEFAULT TRUE,
         welcomeMessage TEXT NULL,
@@ -2196,6 +2201,13 @@ export async function runAutoMigrations(): Promise<void> {
         console.error(`[Auto-Migration] ${t.name} table:`, msg);
       }
     }
+  }
+
+  // Base property pages belong to no lead.
+  try {
+    await (db as any).execute("ALTER TABLE `property_pages` MODIFY COLUMN `leadId` INT NULL");
+  } catch (err) {
+    console.error("[Auto-Migration] property_pages.leadId:", err instanceof Error ? err.message : String(err));
   }
 
   // Media library: allow video files (Reels). MODIFY keeps existing values.

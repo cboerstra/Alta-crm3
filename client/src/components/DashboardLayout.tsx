@@ -24,6 +24,7 @@ import {
 import { getLoginUrl, isManus } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
+  HousePlus,
   LayoutDashboard,
   LogOut,
   PanelLeft,
@@ -75,6 +76,7 @@ const menuItems: MenuItem[] = [
   { icon: Columns3, label: "Pipeline", path: "/pipeline", section: "main" },
   { icon: Video, label: "Webinars", path: "/webinars", section: "main" },
   { icon: FileText, label: "Landing Pages", path: "/landing-pages", section: "main" },
+  { icon: HousePlus, label: "Property Pages", path: "/property-pages", section: "main" },
   { icon: Megaphone, label: "Ad Campaigns", path: "/ad-campaigns", section: "main" },
   { icon: Target, label: "Audiences", path: "/audiences", section: "main" },
   { icon: LayoutTemplate, label: "Page Templates", path: "/templates", section: "main" },
