@@ -8,7 +8,7 @@ import {
   assertCommentAllowed, copyHomes, findActivePage, getClientPage, getPublicBasePage, getStaffBasePage, getStaffPage, getStreetViewKey,
   listBasePages, listBrokerages, newToken, nextSortOrder, reorderHomes, requireDb, saveBrokerLogo,
 } from "../propertyPages";
-import { mapsSettings, propertyComments, propertyHomes, propertyPages } from "../../drizzle/schema";
+import { landingPages, mapsSettings, propertyComments, propertyHomes, propertyPages } from "../../drizzle/schema";
 import { COMMENT_MAX, HOME_KINDS, HOME_STATUSES, WELCOME_MAX, tokenFromSlug } from "@shared/propertyPage";
 
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
@@ -99,6 +99,11 @@ export const propertyPagesRouter = router({
   deleteBase: protectedProcedure.input(z.object({ pageId: z.number() })).mutation(async ({ input }) => {
     const page = await requireBasePage(input.pageId);
     const db = await requireDb();
+    const [search] = await db.select({ title: landingPages.title }).from(landingPages)
+      .where(and(eq(landingPages.basePageId, page.id), eq(landingPages.purpose, "home_search"))).limit(1);
+    if (search) {
+      throw new TRPCError({ code: "CONFLICT", message: `Your landing page "${search.title}" shows these homes. Point it at another base page or delete it first.` });
+    }
     await db.delete(propertyHomes).where(eq(propertyHomes.pageId, page.id));
     await db.delete(propertyPages).where(eq(propertyPages.id, page.id));
     return { success: true };

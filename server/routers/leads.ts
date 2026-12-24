@@ -2,7 +2,7 @@ import { z } from "zod";
 import { alertAdminsOfLead } from "../adminAlerts";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  createLead, getLeads, getLeadById, updateLead, updateLeadStage,
+  createLead, findLeadForPage, getLeads, getLeadById, updateLead, updateLeadStage,
   logActivity, getActivityByLeadId, updateLeadScore,
   getLandingPageBySlug, getWebinarById, getWebinarSessionById,
   createEmailReminder, createSmsReminder, deleteLead, deleteLeads, notifyAdminsBySms,
@@ -15,6 +15,7 @@ import { attributionInputSchema, clientIpFromRequest, normalizeAttribution } fro
 import { trackCapturedLead, reportLeadConversion } from "../meta/leadTracking";
 import { runTrigger } from "../automations/engine";
 import { LEAD_TYPES } from "@shared/leadType";
+import { findSearchHome } from "../propertyPages";
 import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
 
 /** Plain text typed in the editor keeps its line breaks once a logo makes the email HTML. */
@@ -240,6 +241,8 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
       smsConsent: z.boolean().optional(),
       contactOptIn: z.boolean().optional(),
       webinarSessionId: z.number().optional(),
+      /** The home a visitor asked about on a Home Filter Search page. */
+      homeId: z.number().optional(),
       // Click parameters and Meta browser cookies gathered by the landing page.
       attribution: attributionInputSchema.optional(),
     }))
@@ -250,6 +253,28 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
       if (!consentSatisfied(page as ConsentPage, input)) {
         throw new Error("Please tick the consent boxes and enter your phone number to continue");
       }
+      const isSearch = page.purpose === "home_search" && !!page.basePageId;
+      const home = isSearch && input.homeId ? await findSearchHome(page.basePageId!, input.homeId) : null;
+      if (isSearch && input.homeId && !home) throw new Error("That home is no longer listed. Refresh the page to see current homes.");
+      const askedAbout = home ? `${home.address}${home.mlsNumber ? ` (MLS# ${home.mlsNumber})` : ""}` : null;
+
+      // Someone asking about a second home is the same lead, not a new one.
+      const earlier = askedAbout ? await findLeadForPage(page.id, input.email) : null;
+      if (earlier && askedAbout) {
+        await logActivity({
+          leadId: earlier.id,
+          type: "system",
+          title: `Also asked about ${askedAbout}`.slice(0, 250),
+          content: [`Page: ${page.title}`, input.phone ? `Phone entered: ${input.phone}` : null].filter(Boolean).join("\n"),
+        });
+        alertAdminsOfLead({
+          title: `${input.firstName} ${input.lastName} asked about another home`,
+          lines: [`Asked about: ${askedAbout}`, input.phone ? `Phone: ${input.phone}` : null, `Email: ${input.email}`].filter(Boolean) as string[],
+          path: `/leads/${earlier.id}`,
+        }).catch(() => {});
+        return { id: earlier.id, webinarId: null, joinUrl: undefined };
+      }
+
       // Consent can only be given where the page actually asked for it.
       const smsConsent = page.smsConsentEnabled ? (input.smsConsent ?? false) : false;
 
@@ -274,7 +299,7 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
         leadId: id,
         type: "system",
         title: "Lead captured from landing page",
-        content: `Captured via landing page: ${page.title}`,
+        content: `Captured via landing page: ${page.title}${askedAbout ? `\nAsked about: ${askedAbout}` : ""}`,
       });
 
       // ── Attribution, Conversions API and nurture enrollment ─────────────────
@@ -471,6 +496,7 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
         input.phone ? `Phone: ${input.phone}` : null,
         `Email: ${input.email}`,
         `Source: ${page.title}`,
+        askedAbout ? `Asked about: ${askedAbout}` : null,
       ].filter(Boolean).join(" | ");
       notifyAdminsBySms(adminSmsBody).catch(() => {/* silently ignore */});
 
@@ -479,6 +505,7 @@ Score the lead 0-100 based on engagement, intent signals, and pipeline progress.
         title: `New lead: ${input.firstName} ${input.lastName}`,
         lines: [
           `Signed up on: ${page.title}`,
+          askedAbout ? `Asked about: ${askedAbout}` : null,
           input.phone ? `Phone: ${input.phone}` : null,
           `Email: ${input.email}`,
         ].filter(Boolean) as string[],
