@@ -19,10 +19,12 @@
  *   smsConsent?: boolean
  *   loanType?:   string   — e.g. "DSCR", "FHA", "Conventional"
  *   pageSlug?:   string   — the landing page the form is on, for forms wired by Integrate Code
+ *   successRedirect?: string — where the form sends the visitor next
  * }
  *
  * Response:
- * { success: true, leadId: number }   on success
+ * { success: true, leadId: number, redirectUrl?: string }   on success; redirectUrl is
+ *   successRedirect with the lead's id and private code, when it is on one of our websites
  * { success: false, error: string }   on failure
  */
 
@@ -30,6 +32,7 @@ import { alertAdminsOfLead } from "./adminAlerts";
 import { safeEqual } from "./_core/security";
 import { Router } from "express";
 import { createLead, getLandingPageBySlug, logActivity, notifyAdminsBySms } from "./db";
+import { ensureLeadCode, resultsPageUrl, withLeadCode } from "./favorites";
 import { queuePageConfirmation } from "./landingConfirmation";
 import { getPublicBaseUrl } from "./meta/publisher";
 import { isWebsiteOrigin, siteBaseUrl } from "./websites";
@@ -117,6 +120,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         smsConsent = false,
         loanType,
         pageSlug,
+        successRedirect,
       } = req.body ?? {};
 
       // ── API Key validation ──────────────────────────────────────────────────
@@ -184,10 +188,22 @@ export function registerWebsiteLeadRoute(app: Router) {
         content: noteLines.join("\n"),
       });
 
+      // ── Their private link to the results page ──────────────────────────────
+      // The lead is already saved, so a problem here must not fail the form.
+      let resultsUrl: string | null = null;
+      let redirectUrl: string | undefined;
+      try {
+        resultsUrl = await resultsPageUrl(successRedirect);
+        if (resultsUrl) redirectUrl = withLeadCode(resultsUrl, leadId, await ensureLeadCode(leadId, resultsUrl));
+      } catch (err) {
+        resultsUrl = null;
+        console.error("[WebsiteLead] Results link failed:", err);
+      }
+
       // ── The landing page's own confirmation email and PDF ───────────────────
       // The lead is already saved, so a problem here must not fail the form.
       if (from) {
-        await queuePageConfirmation(from.page, { id: leadId, firstName: firstName.trim(), lastName: lastName.trim() })
+        await queuePageConfirmation(from.page, { id: leadId, firstName: firstName.trim(), lastName: lastName.trim() }, resultsUrl)
           .catch((err) => console.error("[WebsiteLead] Confirmation email failed:", err));
       }
 
@@ -224,7 +240,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         path: `/leads/${leadId}`,
       }).catch(() => {});
 
-      res.status(200).json({ success: true, leadId });
+      res.status(200).json({ success: true, leadId, redirectUrl });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("[WebsiteLead] Error creating lead:", msg);

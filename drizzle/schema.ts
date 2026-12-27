@@ -10,6 +10,7 @@ import {
   double,
   json,
   date,
+  uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
 // ─── Users ───────────────────────────────────────────────────────────────────
@@ -1195,4 +1196,32 @@ export const propertyComments = mysqlTable("property_comments", {
 export const mapsSettings = mysqlTable("maps_settings", {
   id: int("id").primaryKey(),
   streetViewKey: varchar("streetViewKey", { length: 128 }).notNull(),
+});
+
+/** Homes a lead hearted on a results page. Un-hearting sets removedAt, so hearting again doesn't alert twice. */
+export const leadFavorites = mysqlTable("lead_favorites", {
+  id: int("id").autoincrement().primaryKey(),
+  leadId: int("leadId").notNull(),
+  mls: varchar("mls", { length: 16 }).notNull(),
+  address: varchar("address", { length: 255 }).notNull(),
+  price: int("price"),
+  broker: varchar("broker", { length: 128 }),
+  favoritedAt: timestamp("favoritedAt").defaultNow().notNull(),
+  removedAt: timestamp("removedAt"),
+}, (t) => [uniqueIndex("uq_lead_favorites_home").on(t.leadId, t.mls)]);
+
+export type LeadFavorite = typeof leadFavorites.$inferSelect;
+
+/** A lead's private link to their results page, and the favorites email waiting to go out. */
+export const leadFavoriteLinks = mysqlTable("lead_favorite_links", {
+  leadId: int("leadId").primaryKey(),
+  /** Goes in the link beside the lead id, which alone is easy to guess. */
+  code: varchar("code", { length: 32 }).notNull(),
+  resultsUrl: varchar("resultsUrl", { length: 512 }),
+  /** When they first hearted a home since the last favorites email; null when there is nothing new to send. */
+  changedAt: timestamp("changedAt"),
+  emailDueAt: timestamp("emailDueAt"),
+  emailedAt: timestamp("emailedAt"),
+  /** Set when they use the opt-out link in a favorites email. */
+  emailsOffAt: timestamp("emailsOffAt"),
 });

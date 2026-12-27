@@ -15,6 +15,7 @@ import { attributionInputSchema, clientIpFromRequest, normalizeAttribution } fro
 import { trackCapturedLead, reportLeadConversion } from "../meta/leadTracking";
 import { runTrigger } from "../automations/engine";
 import { LEAD_TYPES } from "@shared/leadType";
+import { getFavorites } from "../favorites";
 import { findSearchHome } from "../propertyPages";
 import { queuePageConfirmation } from "../landingConfirmation";
 import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
@@ -147,6 +148,10 @@ export const leadsRouter = router({
   getActivity: protectedProcedure
     .input(z.object({ leadId: z.number() }))
     .query(({ input }) => getActivityByLeadId(input.leadId)),
+
+  getFavorites: protectedProcedure
+    .input(z.object({ leadId: z.number() }))
+    .query(({ input }) => getFavorites(input.leadId)),
 
   getCommunications: protectedProcedure
     .input(z.object({ leadId: z.number() }))
