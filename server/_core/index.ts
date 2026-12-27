@@ -18,6 +18,7 @@ import { securityHeaders, sandboxUploads, rateLimit, requireSession } from "./se
 import { websiteCors } from "./websiteCors";
 import { registerWebsiteLeadRoute } from "../websiteLeads";
 import { registerPublicApi } from "../publicApi";
+import { registerFavoritesRoutes, sendDueFavoritesEmails } from "../favorites";
 import { registerDocumentDownloadRoute, registerMismoDownloadRoute } from "../websiteStaffApi";
 import { getIntegration, createSmsMessage, logActivity, getLeads, updateLead, migrateDefaultSmsTemplates, runAutoMigrations } from "../db";
 
@@ -101,6 +102,9 @@ async function startServer() {
 
   // ── Website Lead Capture (from altamortgagegroup.net) ───────────────────────
   registerWebsiteLeadRoute(app);
+
+  // ── Favorite homes on results pages (before the API below, which needs a key) ─
+  registerFavoritesRoutes(app);
 
   // ── REST API for outside apps (keys in Settings → API Keys) ────────────────
   registerPublicApi(app);
@@ -631,6 +635,15 @@ async function startServer() {
       if (sent > 0) console.log(`[Email Scheduler] Sent ${sent} reminder(s)`);
     } catch (err) {
       console.error("[Email Scheduler] Error:", err);
+    }
+  }, 60_000);
+  // Favorites emails: sent a few minutes after a visitor leaves their results page
+  setInterval(async () => {
+    try {
+      const sent = await sendDueFavoritesEmails();
+      if (sent > 0) console.log(`[Favorites] Sent ${sent} email(s)`);
+    } catch (err) {
+      console.error("[Favorites] Email error:", err);
     }
   }, 60_000);
   // SMS reminder scheduler: process pending SMS reminders every 60 seconds

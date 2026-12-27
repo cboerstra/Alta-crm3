@@ -21,6 +21,7 @@ export type LeadAlert = {
   title: string;              // e.g. "New lead: Jane Smith"
   lines: string[];            // details, one per line
   path?: string;              // CRM page to open, e.g. "/leads/42"
+  email?: boolean;            // false = push only
 };
 
 // ─── Tables (created on startup, same pattern as the other auto-migrations) ──
@@ -166,6 +167,7 @@ export async function alertAdminsOfLead(alert: LeadAlert): Promise<void> {
 
   // Email every admin who has an email address
   const emailTask = (async () => {
+    if (alert.email === false) return;
     const creds = await getGmailCredentials();
     if (!creds) return; // Gmail not connected — nothing to send with
     const admins = await db
