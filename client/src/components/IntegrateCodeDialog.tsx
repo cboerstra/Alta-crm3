@@ -23,6 +23,7 @@ import { hasSmartImportPlaceholder } from "@shared/embeddedForm";
 import {
   applyIntegration,
   detectForms,
+  redirectProblem,
   type DetectedForm,
   type DetectionResult,
   type MappingDecision,
@@ -120,6 +121,18 @@ export function IntegrateCodeDialog({
     () => detection?.forms?.[selectedFormIndex],
     [detection, selectedFormIndex]
   );
+
+  // A form wired before keeps its settings, so changing one doesn't mean retyping the rest.
+  useEffect(() => {
+    const current = currentForm?.current;
+    if (!current) return;
+    if (current.apiKey) setApiKey(current.apiKey);
+    if (current.source) setSource(current.source);
+    setLoanType(current.loanType);
+    setSuccessRedirect(current.successRedirect);
+    setSuccessMessage(current.successMessage);
+  }, [currentForm]);
+  const redirectWarning = redirectProblem(successRedirect);
 
   const decision: MappingDecision = useMemo(
     () => ({
@@ -290,7 +303,14 @@ export function IntegrateCodeDialog({
                     value={successRedirect}
                     onChange={(e) => setSuccessRedirect(e.target.value)}
                     placeholder="/thanks.html"
+                    aria-label="Success redirect"
+                    aria-describedby={redirectWarning ? "redirect-warning" : undefined}
                   />
+                  {redirectWarning && (
+                    <p id="redirect-warning" className="flex items-start gap-1.5 text-xs text-destructive">
+                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" /> {redirectWarning}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label className="text-sm font-semibold">Success Message (optional)</Label>

@@ -88,6 +88,10 @@ export default function UserManagement() {
   const [inviteDialog, setInviteDialog] = useState(false);
   const [inviteForm, setInviteForm] = useState({ name: "", email: "", role: "user" as "admin" | "user" });
   const [inviteResult, setInviteResult] = useState<{ token: string; expiresAt: Date } | null>(null);
+  // "invite" sends a link; "password" creates the account now with a password the admin sets.
+  const [addMode, setAddMode] = useState<"invite" | "password">("invite");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [copied, setCopied] = useState(false);
 
   // Edit user dialog state
@@ -168,6 +172,24 @@ export default function UserManagement() {
     onError: (err) => toast.error(err.message || "Failed to delete invite"),
   });
 
+  const createUser = trpc.userManagement.createUser.useMutation({
+    onSuccess: (r) => {
+      toast.success(`Account created for ${r.email}. They can sign in now.`);
+      utils.userManagement.list.invalidate();
+      utils.userManagement.stats?.invalidate?.();
+      handleCloseInviteDialog();
+    },
+    onError: (err) => toast.error(err.message || "Failed to create the account"),
+  });
+
+  const handleCreateWithPassword = () => {
+    if (!inviteForm.name.trim()) { toast.error("Name is required"); return; }
+    if (!inviteForm.email.trim()) { toast.error("Email is required"); return; }
+    if (newPassword.length < 8) { toast.error("The password must be at least 8 characters"); return; }
+    if (newPassword !== newPasswordConfirm) { toast.error("The passwords don't match"); return; }
+    createUser.mutate({ ...inviteForm, password: newPassword });
+  };
+
   const handleCreateInvite = () => {
     if (!inviteForm.name.trim()) { toast.error("Name is required"); return; }
     if (!inviteForm.email.trim()) { toast.error("Email is required"); return; }
@@ -175,7 +197,7 @@ export default function UserManagement() {
   };
 
   const handleCopyInviteLink = (token: string) => {
-    const link = `${window.location.origin}/?invite=${token}`;
+    const link = `${window.location.origin}/join/${token}`;
     navigator.clipboard.writeText(link).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -184,6 +206,9 @@ export default function UserManagement() {
   };
 
   const handleCloseInviteDialog = () => {
+    setAddMode("invite");
+    setNewPassword("");
+    setNewPasswordConfirm("");
     setInviteDialog(false);
     setInviteResult(null);
     setInviteForm({ name: "", email: "", role: "user" });
@@ -804,7 +829,7 @@ Enter YOUR password to confirm:`);
             <DialogDescription>
               {inviteResult
                 ? "Invite created successfully. Share this link with the employee."
-                : "Create an invite link for a new team member. The link expires in 7 days."}
+                : "Send an invite link, or set their password yourself."}
             </DialogDescription>
           </DialogHeader>
 
@@ -816,14 +841,14 @@ Enter YOUR password to confirm:`);
                   <span className="text-sm font-semibold">Invite Created!</span>
                 </div>
                 <p className="text-xs text-green-600">
-                  Share this link with the employee. They'll be automatically added to the CRM when they sign in.
+                  Share this link with the employee. They open it, choose a password, and they're in. It works once and expires in 7 days.
                 </p>
               </div>
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground uppercase tracking-wider">Invite Link</Label>
                 <div className="flex items-center gap-2">
                   <div className="flex-1 rounded-md border bg-muted/50 px-3 py-2 text-xs font-mono text-muted-foreground truncate">
-                    {`${window.location.origin}/?invite=${inviteResult.token}`}
+                    {`${window.location.origin}/join/${inviteResult.token}`}
                   </div>
                   <Button
                     size="sm"
@@ -848,6 +873,20 @@ Enter YOUR password to confirm:`);
             </div>
           ) : (
             <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="How to add them">
+                {([["invite", "Send invite link"], ["password", "Set password now"]] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={addMode === mode}
+                    onClick={() => setAddMode(mode)}
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${addMode === mode ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="invite-name">
                   Full Name <span className="text-destructive">*</span>
@@ -899,28 +938,65 @@ Enter YOUR password to confirm:`);
                   </SelectContent>
                 </Select>
               </div>
+              {addMode === "password" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-password">Password <span className="text-destructive">*</span></Label>
+                    <Input id="new-user-password" type="password" autoComplete="new-password" placeholder="At least 8 characters"
+                      value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-password2">Confirm password <span className="text-destructive">*</span></Label>
+                    <Input id="new-user-password2" type="password" autoComplete="new-password"
+                      value={newPasswordConfirm} onChange={(e) => setNewPasswordConfirm(e.target.value)} />
+                  </div>
+                </>
+              )}
               <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-xs text-blue-700">
                 <p className="font-semibold mb-1">How it works:</p>
-                <ol className="space-y-1 list-decimal list-inside">
-                  <li>You'll receive an invite link after clicking "Create Invite"</li>
-                  <li>Share the link with the employee via email or message</li>
-                  <li>When they click the link and sign in, they're automatically added with the assigned role</li>
-                </ol>
+                {addMode === "invite" ? (
+                  <ol className="space-y-1 list-decimal list-inside">
+                    <li>Click "Create Invite" to get a link</li>
+                    <li>Send it to them by email or text</li>
+                    <li>They open it, choose their own password, and they're in with the access level you picked</li>
+                  </ol>
+                ) : (
+                  <ol className="space-y-1 list-decimal list-inside">
+                    <li>The account works right away: they sign in with this email and password</li>
+                    <li>Give them the password in person or by phone, not in a shared chat</li>
+                    <li>They can change it later; you can reset it with Edit on their row</li>
+                  </ol>
+                )}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={handleCloseInviteDialog}>Cancel</Button>
-                <Button
-                  onClick={handleCreateInvite}
-                  disabled={createInvite.isPending}
-                  className="bg-brand-green hover:bg-brand-green-dark text-white gap-2"
-                >
-                  {createInvite.isPending ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                  ) : (
-                    <UserPlus className="h-4 w-4" />
-                  )}
-                  Create Invite
-                </Button>
+                {addMode === "invite" ? (
+                  <Button
+                    onClick={handleCreateInvite}
+                    disabled={createInvite.isPending}
+                    className="bg-brand-green hover:bg-brand-green-dark text-white gap-2"
+                  >
+                    {createInvite.isPending ? (
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                    Create Invite
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleCreateWithPassword}
+                    disabled={createUser.isPending}
+                    className="bg-brand-green hover:bg-brand-green-dark text-white gap-2"
+                  >
+                    {createUser.isPending ? (
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                    Create Account
+                  </Button>
+                )}
               </DialogFooter>
             </div>
           )}
