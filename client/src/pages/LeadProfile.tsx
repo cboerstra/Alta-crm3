@@ -10,14 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Link as RouteLink, useLocation, useParams } from "wouter";
+import { Link as RouteLink, useLocation, useParams, useSearch } from "wouter";
 import {
   ArrowLeft, Mail, Phone, MapPin, Calendar, MessageSquare, Send,
   Sparkles, Clock, User, FileText, Zap, ChevronRight, Link, CheckCircle, XCircle, AlertCircle,
-  ClipboardList,
+  ClipboardList, Heart,
 } from "lucide-react";
 import { toast } from "sonner";
 import { TextButton } from "@/components/TextButton";
+import PropertyPageTab from "@/components/PropertyPageTab";
+import { LEAD_TYPES, LEAD_TYPE_LABELS, type LeadType } from "@shared/leadType";
 
 const stageColors: Record<string, string> = {
   new_lead: "bg-blue-100 text-blue-700",
@@ -50,6 +52,7 @@ export default function LeadProfile() {
   const params = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const leadId = Number(params.id);
+  const [tab, setTab] = useState(new URLSearchParams(useSearch()).get("tab") || "activity");
   const [noteText, setNoteText] = useState("");
   const [smsText, setSmsText] = useState("");
   const [includeWebinarLink, setIncludeWebinarLink] = useState(false);
@@ -65,6 +68,7 @@ export default function LeadProfile() {
     (a) => a.email.toLowerCase() === (lead?.email ?? "").toLowerCase()
   );
   const { data: activity, refetch: refetchActivity } = trpc.leads.getActivity.useQuery({ leadId });
+  const { data: favorites } = trpc.leads.getFavorites.useQuery({ leadId });
   const { data: smsMessages, refetch: refetchSms } = trpc.sms.getByLead.useQuery({ leadId });
   const { data: communications } = trpc.leads.getCommunications.useQuery({ leadId });
   const { data: nextWebinar } = trpc.sms.getNextWebinarLink.useQuery({ leadId });
@@ -195,6 +199,23 @@ export default function LeadProfile() {
                 )}
               </div>
 
+              {/* Lead type */}
+              <div className="mt-4">
+                <Label htmlFor="lead-type" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lead Type</Label>
+                <Select value={lead.leadType ?? "none"} onValueChange={(v: LeadType | "none") => updateLead.mutate({ id: leadId, leadType: v === "none" ? null : v })}>
+                  <SelectTrigger id="lead-type" className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not set</SelectItem>
+                    {LEAD_TYPES.map((t) => <SelectItem key={t} value={t}>{LEAD_TYPE_LABELS[t]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {lead.leadType !== "real_estate" && (
+                  <p className="mt-1 text-xs text-muted-foreground">Choose Real Estate to build a property page for this lead.</p>
+                )}
+              </div>
+
               {/* Stage Selector */}
               <div className="mt-4">
                 <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pipeline Stage</Label>
@@ -226,14 +247,22 @@ export default function LeadProfile() {
 
         {/* Right: Tabs */}
         <div className="lg:w-2/3">
-          <Tabs defaultValue="activity" className="space-y-4">
-            <TabsList className="bg-muted/30">
+          <Tabs value={tab === "homes" && lead.leadType !== "real_estate" ? "activity" : tab} onValueChange={setTab} className="space-y-4">
+            <TabsList className="h-auto max-w-full flex-wrap justify-start bg-muted/30">
               <TabsTrigger value="activity">Activity</TabsTrigger>
+              {lead.leadType === "real_estate" && <TabsTrigger value="homes">Property Page</TabsTrigger>}
+              <TabsTrigger value="favorites">Favorites{favorites?.length ? ` (${favorites.length})` : ""}</TabsTrigger>
               <TabsTrigger value="communications">Communications</TabsTrigger>
               <TabsTrigger value="notes">Notes</TabsTrigger>
               <TabsTrigger value="sms">SMS</TabsTrigger>
               <TabsTrigger value="reminders">Reminders</TabsTrigger>
             </TabsList>
+
+            {lead.leadType === "real_estate" && (
+              <TabsContent value="homes">
+                <PropertyPageTab leadId={leadId} firstName={lead.firstName} />
+              </TabsContent>
+            )}
 
             <TabsContent value="activity">
               <Card className="border-0 shadow-sm">
@@ -261,6 +290,32 @@ export default function LeadProfile() {
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground text-center py-8">No activity yet</p>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="favorites">
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-4">
+                  {favorites && favorites.length > 0 ? (
+                    favorites.map((home) => (
+                      <div key={home.id} className="flex items-start justify-between gap-3 py-3 border-b border-border/30 last:border-0">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{home.address}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            MLS #{home.mls}{home.broker ? ` · ${home.broker}` : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground/60 mt-1">
+                            <Heart className="h-3 w-3 inline mr-1 fill-red-500 text-red-500" />
+                            {new Date(home.favoritedAt).toLocaleString()}
+                          </p>
+                        </div>
+                        {home.price && <p className="text-sm font-semibold shrink-0">${home.price.toLocaleString()}</p>}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-8">No favorite homes yet</p>
                   )}
                 </CardContent>
               </Card>

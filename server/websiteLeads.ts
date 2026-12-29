@@ -18,17 +18,24 @@
  *   message?:    string   — the question/note from the form
  *   smsConsent?: boolean
  *   loanType?:   string   — e.g. "DSCR", "FHA", "Conventional"
+ *   pageSlug?:   string   — the landing page the form is on, for forms wired by Integrate Code
+ *   successRedirect?: string — where the form sends the visitor next
  * }
  *
  * Response:
- * { success: true, leadId: number }   on success
+ * { success: true, leadId: number, redirectUrl?: string }   on success; redirectUrl is
+ *   successRedirect with the lead's id and private code, when it is on one of our websites
  * { success: false, error: string }   on failure
  */
 
 import { alertAdminsOfLead } from "./adminAlerts";
 import { safeEqual } from "./_core/security";
 import { Router } from "express";
-import { createLead, logActivity, notifyAdminsBySms } from "./db";
+import { createLead, getLandingPageBySlug, logActivity, notifyAdminsBySms } from "./db";
+import { ensureLeadCode, resultsPageUrl, withLeadCode } from "./favorites";
+import { queuePageConfirmation } from "./landingConfirmation";
+import { getPublicBaseUrl } from "./meta/publisher";
+import { isWebsiteOrigin, siteBaseUrl } from "./websites";
 import { notifyOwner } from "./_core/notification";
 import { sendSmsOptInConfirmation } from "./smsReminderService";
 
@@ -37,6 +44,9 @@ import { sendSmsOptInConfirmation } from "./smsReminderService";
  *
  * WEBSITE_ORIGIN is a comma-separated list, e.g.
  *   WEBSITE_ORIGIN=https://altamortgagegroup.net,https://www.altamortgagegroup.net
+ *
+ * The sites in Settings → Websites are always allowed as well, because they
+ * serve landing pages whose own forms post here.
  *
  * Note this only constrains BROWSER callers. The website's own server-side
  * forward sends no Origin header and is not subject to CORS at all, so
@@ -51,9 +61,9 @@ function allowedOrigins(): string[] {
 
 let warnedAboutWildcard = false;
 
-function applyCorsHeaders(req: { headers: Record<string, unknown> }, res: {
+async function applyCorsHeaders(req: { headers: Record<string, unknown> }, res: {
   setHeader: (name: string, value: string) => void;
-}) {
+}): Promise<void> {
   const allowed = allowedOrigins();
   const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
 
@@ -68,9 +78,11 @@ function applyCorsHeaders(req: { headers: Record<string, unknown> }, res: {
       warnedAboutWildcard = true;
     }
     res.setHeader("Access-Control-Allow-Origin", "*");
-  } else if (origin && allowed.includes(origin)) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
+  } else {
     res.setHeader("Vary", "Origin");
+    if (origin && (allowed.includes(origin) || await isWebsiteOrigin(origin).catch(() => false))) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+    }
   }
   // An origin that is set but not allowed gets no CORS header, so the browser
   // blocks the response.
@@ -79,15 +91,23 @@ function applyCorsHeaders(req: { headers: Record<string, unknown> }, res: {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 }
 
+/** The live landing page a form was sent from, and the domain it is served on. */
+async function findFormPage(pageSlug: unknown) {
+  if (typeof pageSlug !== "string" || !pageSlug) return null;
+  const page = await getLandingPageBySlug(pageSlug);
+  if (!page?.isActive) return null;
+  return { page, site: new URL(await siteBaseUrl(page.hostSite, getPublicBaseUrl())).hostname };
+}
+
 export function registerWebsiteLeadRoute(app: Router) {
   // Allow preflight OPTIONS requests from the configured website origin(s)
-  app.options("/api/website-lead", (req, res) => {
-    applyCorsHeaders(req, res);
+  app.options("/api/website-lead", async (req, res) => {
+    await applyCorsHeaders(req, res);
     res.status(204).end();
   });
 
   app.post("/api/website-lead", async (req, res) => {
-    applyCorsHeaders(req, res);
+    await applyCorsHeaders(req, res);
     try {
       const {
         apiKey,
@@ -99,6 +119,8 @@ export function registerWebsiteLeadRoute(app: Router) {
         message,
         smsConsent = false,
         loanType,
+        pageSlug,
+        successRedirect,
       } = req.body ?? {};
 
       // ── API Key validation ──────────────────────────────────────────────────
@@ -128,9 +150,11 @@ export function registerWebsiteLeadRoute(app: Router) {
       }
 
       // ── Build campaign tag ──────────────────────────────────────────────────
-      const campaignParts: string[] = ["altamortgagegroup.net"];
+      const from = await findFormPage(pageSlug);
+      const site = from?.site ?? "altamortgagegroup.net";
+      const campaignParts: string[] = [site];
       if (loanType) campaignParts.push(loanType);
-      const campaign = campaignParts.join(" — ");
+      const campaign = from?.page.campaignTag || campaignParts.join(" — ");
 
       // ── Create lead in CRM ──────────────────────────────────────────────────
       const leadId = await createLead({
@@ -140,6 +164,9 @@ export function registerWebsiteLeadRoute(app: Router) {
         phone: phone?.trim() || undefined,
         source,
         campaign,
+        landingPageId: from?.page.id,
+        // A landing page's own type decides whether this is a real estate or mortgage lead.
+        leadType: from ? undefined : "mortgage",
         smsConsent: Boolean(smsConsent),
         contactOptIn: Boolean(smsConsent),
         stage: "new_lead",
@@ -147,7 +174,8 @@ export function registerWebsiteLeadRoute(app: Router) {
 
       // ── Log initial activity ────────────────────────────────────────────────
       const noteLines: string[] = [
-        `Lead submitted via altamortgagegroup.net`,
+        `Lead submitted via ${site}`,
+        ...(from ? [`Landing page: ${from.page.title}`] : []),
         `Form: ${source.replace(/_/g, " ")}`,
       ];
       if (loanType) noteLines.push(`Loan type of interest: ${loanType}`);
@@ -160,6 +188,25 @@ export function registerWebsiteLeadRoute(app: Router) {
         content: noteLines.join("\n"),
       });
 
+      // ── Their private link to the results page ──────────────────────────────
+      // The lead is already saved, so a problem here must not fail the form.
+      let resultsUrl: string | null = null;
+      let redirectUrl: string | undefined;
+      try {
+        resultsUrl = await resultsPageUrl(successRedirect);
+        if (resultsUrl) redirectUrl = withLeadCode(resultsUrl, leadId, await ensureLeadCode(leadId, resultsUrl));
+      } catch (err) {
+        resultsUrl = null;
+        console.error("[WebsiteLead] Results link failed:", err);
+      }
+
+      // ── The landing page's own confirmation email and PDF ───────────────────
+      // The lead is already saved, so a problem here must not fail the form.
+      if (from) {
+        await queuePageConfirmation(from.page, { id: leadId, firstName: firstName.trim(), lastName: lastName.trim() }, resultsUrl)
+          .catch((err) => console.error("[WebsiteLead] Confirmation email failed:", err));
+      }
+
       // ── 10DLC: send opt-in confirmation SMS if consent given ────────────────
       if (smsConsent && phone?.trim()) {
         sendSmsOptInConfirmation(leadId, phone.trim()).catch(() => {});
@@ -167,8 +214,8 @@ export function registerWebsiteLeadRoute(app: Router) {
 
       // ── Notify owner (non-blocking) ─────────────────────────────────────────
       notifyOwner({
-        title: "New Lead from altamortgagegroup.net",
-        content: `${firstName.trim()} ${lastName.trim()} (${email.trim()}) submitted the ${source.replace(/_/g, " ")} on altamortgagegroup.net${loanType ? ` — Interested in: ${loanType}` : ""}`,
+        title: `New Lead from ${site}`,
+        content: `${firstName.trim()} ${lastName.trim()} (${email.trim()}) submitted the ${source.replace(/_/g, " ")} on ${site}${loanType ? ` — Interested in: ${loanType}` : ""}`,
       }).catch(() => {/* non-critical */});
 
       // ── Notify admins via SMS (non-blocking) ────────────────────────────────
@@ -177,7 +224,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         phone ? `Phone: ${phone.trim()}` : null,
         `Email: ${email.trim()}`,
         loanType ? `Loan: ${loanType}` : null,
-        `Source: altamortgagegroup.net`,
+        `Source: ${site}`,
       ].filter(Boolean).join(" | ");
       notifyAdminsBySms(smsBody).catch(() => {/* non-critical */});
 
@@ -185,7 +232,7 @@ export function registerWebsiteLeadRoute(app: Router) {
       alertAdminsOfLead({
         title: `New lead: ${firstName.trim()} ${lastName.trim()}`,
         lines: [
-          `From: altamortgagegroup.net (${source.replace(/_/g, " ")})`,
+          `From: ${site} (${source.replace(/_/g, " ")})`,
           phone ? `Phone: ${phone.trim()}` : null,
           `Email: ${email.trim()}`,
           loanType ? `Interested in: ${loanType}` : null,
@@ -193,7 +240,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         path: `/leads/${leadId}`,
       }).catch(() => {});
 
-      res.status(200).json({ success: true, leadId });
+      res.status(200).json({ success: true, leadId, redirectUrl });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("[WebsiteLead] Error creating lead:", msg);

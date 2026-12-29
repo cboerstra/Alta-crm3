@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useParams } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
@@ -14,6 +14,8 @@ import Pipeline from "./pages/Pipeline";
 import Webinars from "./pages/Webinars";
 import WebinarDetail from "./pages/WebinarDetail";
 import LandingPages from "./pages/LandingPages";
+import BasePropertyPages from "./pages/BasePropertyPages";
+import PublicBasePage from "./pages/PublicBasePage";
 import AdCampaigns from "./pages/AdCampaigns";
 import Audiences from "./pages/Audiences";
 import AdCampaignDetail from "./pages/AdCampaignDetail";
@@ -28,6 +30,8 @@ import UserManagement from "./pages/UserManagement";
 import JoinInvite from "./pages/JoinInvite";
 import ApiKeys from "./pages/ApiKeys";
 import PublicLandingPage from "./pages/PublicLandingPage";
+import PublicPropertyPage from "./pages/PublicPropertyPage";
+import { BASE_PAGE_META, tokenFromSlug } from "@shared/propertyPage";
 import PublicLandingThanks from "./pages/PublicLandingThanks";
 import PublicBooking from "./pages/PublicBooking";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -42,6 +46,15 @@ import Campaigns from "./pages/Campaigns";
 import MortgageClients from "./pages/MortgageClients";
 import { useAuth } from "./_core/hooks/useAuth";
 import { ShieldAlert } from "lucide-react";
+
+/** /lp/homes-<token> is a client's private property page; every other slug is a landing page. */
+function PublicLp() {
+  const { slug } = useParams<{ slug: string }>();
+  // Added by the server in production builds; the dev server shows the landing page instead.
+  if (document.querySelector<HTMLMetaElement>(`meta[name="${BASE_PAGE_META}"]`)?.content === slug) return <PublicBasePage slug={slug} />;
+  const token = tokenFromSlug(slug);
+  return token ? <PublicPropertyPage key={token} token={token} /> : <PublicLandingPage />;
+}
 
 /** Wrapper that only renders children if the current user is an admin */
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
@@ -86,6 +99,8 @@ function CRMRoutes() {
         <Route path="/webinars" component={Webinars} />
         <Route path="/webinars/:id" component={WebinarDetail} />
         <Route path="/landing-pages" component={LandingPages} />
+        <Route path="/property-pages" component={BasePropertyPages} />
+        <Route path="/property-pages/:id" component={BasePropertyPages} />
         <Route path="/ad-campaigns" component={AdCampaigns} />
         <Route path="/ad-campaigns/:id" component={AdCampaignDetail} />
         <Route path="/audiences" component={Audiences} />
@@ -133,7 +148,7 @@ function Router() {
       <Route path="/setup" component={Setup} />
       {/* Public routes */}
       <Route path="/lp/:slug/thanks" component={PublicLandingThanks} />
-      <Route path="/lp/:slug" component={PublicLandingPage} />
+      <Route path="/lp/:slug" component={PublicLp} />
       <Route path="/schedule/:slug" component={PublicBooking} />
       <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsOfService} />

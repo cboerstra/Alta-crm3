@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { useLocation } from "wouter";
 import { Plus, Search, Users, Filter, ChevronLeft, ChevronRight, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { LEAD_TYPES, LEAD_TYPE_LABELS, type LeadType } from "@shared/leadType";
 
 const STAGES = [
   { value: "all", label: "All Stages" },
@@ -46,9 +47,10 @@ export default function Leads() {
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [stage, setStage] = useState("all");
+  const [leadType, setLeadType] = useState<LeadType | "none" | "all">("all");
   const [page, setPage] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", source: "", campaign: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", source: "", campaign: "", leadType: "" as LeadType | "" });
 
   // Selection state
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -65,6 +67,7 @@ export default function Leads() {
   const { data, isLoading, refetch } = trpc.leads.list.useQuery({
     search: stableSearch || undefined,
     stage: stage !== "all" ? stage : undefined,
+    leadType: leadType !== "all" ? leadType : undefined,
     limit: 20,
     offset: page * 20,
   });
@@ -73,7 +76,7 @@ export default function Leads() {
     onSuccess: () => {
       toast.success("Lead created successfully");
       setShowCreate(false);
-      setForm({ firstName: "", lastName: "", email: "", phone: "", source: "", campaign: "" });
+      setForm({ firstName: "", lastName: "", email: "", phone: "", source: "", campaign: "", leadType: "" as LeadType | "" });
       refetch();
     },
     onError: (e) => toast.error(e.message),
@@ -164,6 +167,15 @@ export default function Leads() {
                 <Label>Phone</Label>
                 <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               </div>
+              <div>
+                <Label htmlFor="new-lead-type">Type</Label>
+                <Select value={form.leadType} onValueChange={(v: LeadType) => setForm({ ...form, leadType: v })}>
+                  <SelectTrigger id="new-lead-type" className="w-full"><SelectValue placeholder="Not set" /></SelectTrigger>
+                  <SelectContent>
+                    {LEAD_TYPES.map((t) => <SelectItem key={t} value={t}>{LEAD_TYPE_LABELS[t]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>Source</Label>
@@ -177,7 +189,7 @@ export default function Leads() {
               <Button
                 className="bg-brand-green hover:bg-brand-green-dark text-white"
                 disabled={!form.firstName || !form.lastName || !form.email || createMutation.isPending}
-                onClick={() => createMutation.mutate(form)}
+                onClick={() => createMutation.mutate({ ...form, leadType: form.leadType || undefined })}
               >
                 {createMutation.isPending ? "Creating..." : "Create Lead"}
               </Button>
@@ -197,6 +209,16 @@ export default function Leads() {
             onChange={(e) => { setSearch(e.target.value); setPage(0); setSelected(new Set()); }}
           />
         </div>
+        <Select value={leadType} onValueChange={(v: LeadType | "none" | "all") => { setLeadType(v); setPage(0); setSelected(new Set()); }}>
+          <SelectTrigger className="w-[180px]" aria-label="Lead type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            {LEAD_TYPES.map((t) => <SelectItem key={t} value={t}>{LEAD_TYPE_LABELS[t]}</SelectItem>)}
+            <SelectItem value="none">Not set</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={stage} onValueChange={(v) => { setStage(v); setPage(0); setSelected(new Set()); }}>
           <SelectTrigger className="w-[180px]">
             <Filter className="h-4 w-4 mr-2" />
@@ -267,6 +289,7 @@ export default function Leads() {
                       />
                     </th>
                     <th className="text-left p-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Name</th>
+                    <th className="text-left p-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Type</th>
                     <th className="text-left p-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Email</th>
                     <th className="text-left p-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Phone</th>
                     <th className="text-left p-3 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Source</th>
@@ -304,6 +327,15 @@ export default function Leads() {
                             </div>
                             <span className="font-medium">{lead.firstName} {lead.lastName}</span>
                           </div>
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          {lead.leadType ? (
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${lead.leadType === "real_estate" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}`}>
+                              {LEAD_TYPE_LABELS[lead.leadType]}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Not set</span>
+                          )}
                         </td>
                         <td className="p-3 text-muted-foreground">{lead.email}</td>
                         <td className="p-3 text-muted-foreground">{lead.phone || "—"}</td>

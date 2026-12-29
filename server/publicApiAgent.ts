@@ -32,7 +32,7 @@ import { perCampaignCapError, totalCapError, type BudgetLike } from "./apiKeyCap
 import { adCampaigns, type AdCampaign, type ApiKey } from "../drizzle/schema";
 
 type AuthedRequest = Request & { apiKey?: ApiKey };
-type ScopeGuard = (scope: ApiScope) => express.RequestHandler;
+type ScopeGuard = (...scopes: ApiScope[]) => express.RequestHandler;
 
 class ApiError extends Error {
   constructor(public status: number, message: string, public extra?: Record<string, unknown>) {
@@ -244,7 +244,7 @@ export function registerAgentRoutes(api: Router, requireScope: ScopeGuard) {
   );
 
   // ─── Lookups an agent needs to fill in a campaign ─────────────────────────
-  api.get("/websites", requireScope("landing_pages:read"), handle(async (req, res) => {
+  api.get("/websites", requireScope("landing_pages:read", "landing_pages:edit"), handle(async (req, res) => {
     const caller = await callerFor(req, res);
     const sites = await caller.websites.list();
     return { websites: sites.map((w: any) => ({ siteKey: w.siteKey, name: w.name, baseUrl: w.baseUrl })) };
@@ -265,7 +265,8 @@ export function registerAgentRoutes(api: Router, requireScope: ScopeGuard) {
   }));
 
   // ─── Landing pages ────────────────────────────────────────────────────────
-  api.get("/landing-pages", requireScope("landing_pages:read"), handle(async (req, res) => {
+  // Editing includes reading: a page has to be found before it can be changed.
+  api.get("/landing-pages", requireScope("landing_pages:read", "landing_pages:edit"), handle(async (req, res) => {
     const caller = await callerFor(req, res);
     const pages = await caller.landingPages.list();
     return {
@@ -278,7 +279,7 @@ export function registerAgentRoutes(api: Router, requireScope: ScopeGuard) {
     };
   }));
 
-  api.get("/landing-pages/:id", requireScope("landing_pages:read"), handle(async (req, res) => {
+  api.get("/landing-pages/:id", requireScope("landing_pages:read", "landing_pages:edit"), handle(async (req, res) => {
     const caller = await callerFor(req, res);
     const page: any = await caller.landingPages.getById({ id: idParam(req) });
     if (!page) throw new ApiError(404, "Landing page not found");
@@ -295,10 +296,12 @@ export function registerAgentRoutes(api: Router, requireScope: ScopeGuard) {
     return { id, url: await pageUrl({ slug: input.slug, hostSite: input.hostSite }) };
   }));
 
-  api.patch("/landing-pages/:id", requireScope("landing_pages:write"), handle(async (req, res) => {
+  // Keys made before "Edit landing pages" existed edit with landing_pages:write.
+  api.patch("/landing-pages/:id", requireScope("landing_pages:edit", "landing_pages:write"), handle(async (req, res) => {
     const caller = await callerFor(req, res);
     const id = idParam(req);
     const input = body(req);
+    if (!(await caller.landingPages.getById({ id }))) throw new ApiError(404, "Landing page not found");
     await caller.landingPages.update({ ...input, id } as any);
     await logApiKeyEvent(req.apiKey!, "landing_page.update", { type: "landing_page", id }, Object.keys(input).join(", "));
     return { ok: true };

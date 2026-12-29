@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -24,6 +23,7 @@ import { hasSmartImportPlaceholder } from "@shared/embeddedForm";
 import {
   applyIntegration,
   detectForms,
+  redirectProblem,
   type DetectedForm,
   type DetectionResult,
   type MappingDecision,
@@ -122,6 +122,18 @@ export function IntegrateCodeDialog({
     [detection, selectedFormIndex]
   );
 
+  // A form wired before keeps its settings, so changing one doesn't mean retyping the rest.
+  useEffect(() => {
+    const current = currentForm?.current;
+    if (!current) return;
+    if (current.apiKey) setApiKey(current.apiKey);
+    if (current.source) setSource(current.source);
+    setLoanType(current.loanType);
+    setSuccessRedirect(current.successRedirect);
+    setSuccessMessage(current.successMessage);
+  }, [currentForm]);
+  const redirectWarning = redirectProblem(successRedirect);
+
   const decision: MappingDecision = useMemo(
     () => ({
       formIndex: selectedFormIndex,
@@ -180,8 +192,8 @@ export function IntegrateCodeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[92vh] overflow-hidden flex flex-col">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-hidden flex flex-col">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Integrate Code into Uploaded HTML</DialogTitle>
           <DialogDescription>
             Detects the form in your uploaded HTML, maps its inputs to CRM fields, and injects the
@@ -189,7 +201,7 @@ export function IntegrateCodeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-3 -mr-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-1 -mx-1 py-1">
           {loading && (
             <div className="flex items-center justify-center py-12 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading HTML...
@@ -246,8 +258,8 @@ export function IntegrateCodeDialog({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5 col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5 sm:col-span-2">
                   <Label className="text-sm font-semibold">Website API Key *</Label>
                   <Input
                     value={apiKey}
@@ -291,9 +303,16 @@ export function IntegrateCodeDialog({
                     value={successRedirect}
                     onChange={(e) => setSuccessRedirect(e.target.value)}
                     placeholder="/thanks.html"
+                    aria-label="Success redirect"
+                    aria-describedby={redirectWarning ? "redirect-warning" : undefined}
                   />
+                  {redirectWarning && (
+                    <p id="redirect-warning" className="flex items-start gap-1.5 text-xs text-destructive">
+                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" /> {redirectWarning}
+                    </p>
+                  )}
                 </div>
-                <div className="space-y-1.5 col-span-2">
+                <div className="space-y-1.5 sm:col-span-2">
                   <Label className="text-sm font-semibold">Success Message (optional)</Label>
                   <Input
                     value={successMessage}
@@ -320,7 +339,7 @@ export function IntegrateCodeDialog({
                     const override = overrides[inp.id] ?? inp.suggested;
                     const isRecognized = override !== "ignore";
                     return (
-                      <div key={inp.id} className="p-3 grid grid-cols-[1fr_220px] gap-3 items-start">
+                      <div key={inp.id} className="p-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_220px] gap-2 sm:gap-3 items-start">
                         <div className="min-w-0">
                           <div className="text-sm font-medium truncate flex items-center gap-2">
                             {isRecognized ? (
@@ -346,7 +365,7 @@ export function IntegrateCodeDialog({
                             setOverrides((prev) => ({ ...prev, [inp.id]: v as TargetField }))
                           }
                         >
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger className="h-8 w-full text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -371,13 +390,13 @@ export function IntegrateCodeDialog({
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
 
-        <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between gap-2 border-t pt-3">
+        <DialogFooter className="shrink-0 flex-col-reverse sm:flex-row sm:justify-between gap-2 border-t pt-3">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={applying}>
             Cancel
           </Button>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:[&>button]:flex-1">
             <Button
               variant="outline"
               onClick={handleDownload}

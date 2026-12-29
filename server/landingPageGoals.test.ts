@@ -23,7 +23,7 @@ describe("landing page goals", () => {
   });
 });
 
-import { plainTextToHtml } from "./routers/leads";
+import { plainTextToHtml } from "./landingConfirmation";
 describe("plainTextToHtml", () => {
   it("keeps line breaks and leaves HTML alone", () => {
     expect(plainTextToHtml("Hi Ann,\n\nThanks")).toContain("Hi Ann,<br><br>Thanks");

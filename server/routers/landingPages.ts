@@ -7,6 +7,22 @@ import {
 } from "../db";
 import { storagePut } from "../storage";
 import { nanoid } from "nanoid";
+import { TRPCError } from "@trpc/server";
+import { LANDING_PURPOSES } from "@shared/homeSearch";
+import { basePageSlugTaken, getSearchHomes, getStaffBasePage } from "../propertyPages";
+
+type SearchFields = { purpose?: string | null; pageType?: string | null; basePageId?: number | null };
+
+/** A Home Filter Search page is for real estate clients and needs a base page to take its homes from. */
+async function assertSearchPage(page: SearchFields) {
+  if (page.purpose !== "home_search") return;
+  if (page.pageType !== "prospective_re_client") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Home Filter Search is only for Prospective RE Client pages" });
+  }
+  if (!page.basePageId || !(await getStaffBasePage(page.basePageId))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Choose which base page's homes to show" });
+  }
+}
 
 async function getLandingPageSessions(webinarId: number) {
   const sessions = await getWebinarSessions(webinarId);
@@ -44,6 +60,14 @@ export const landingPagesRouter = router({
       return { ...page, sessions };
     }),
 
+  searchHomes: publicProcedure
+    .input(z.object({ slug: z.string().max(128) }))
+    .query(async ({ input }) => {
+      const page = await getLandingPageBySlug(input.slug);
+      if (!page?.isActive || page.purpose !== "home_search" || !page.basePageId) return null;
+      return getSearchHomes(page.basePageId);
+    }),
+
   getById: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
@@ -61,7 +85,8 @@ export const landingPagesRouter = router({
       title: z.string().min(1),
       slug: z.string().min(1).regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric with hyphens"),
       pageType: z.enum(["re_agent", "past_mortgage", "prospective_mortgage", "prospective_re_client"]).default("prospective_mortgage"),
-      purpose: z.enum(["webinar", "advertising"]).default("advertising"),
+      purpose: z.enum(LANDING_PURPOSES).default("advertising"),
+      basePageId: z.number().nullable().optional(),
       hostSite: z.string().min(1).max(64).default("altamortgagecrm"),
       headline: z.string().optional(),
       subheadline: z.string().optional(),
@@ -86,6 +111,8 @@ export const landingPagesRouter = router({
     .mutation(async ({ input, ctx }) => {
       const existing = await getLandingPageBySlug(input.slug);
       if (existing) throw new Error("Slug already in use");
+      if (await basePageSlugTaken(input.slug)) throw new TRPCError({ code: "CONFLICT", message: "One of your Property Pages already uses that address. Choose a different one." });
+      await assertSearchPage(input);
       const id = await createLandingPage({
         ...input,
         createdBy: ctx.user.id,
@@ -122,7 +149,8 @@ export const landingPagesRouter = router({
       logoOnHtmlBackground: z.boolean().optional(),
       formEmbedded: z.boolean().optional(),
       pageType: z.enum(["re_agent", "past_mortgage", "prospective_mortgage", "prospective_re_client"]).optional(),
-      purpose: z.enum(["webinar", "advertising"]).optional(),
+      purpose: z.enum(LANDING_PURPOSES).optional(),
+      basePageId: z.number().nullable().optional(),
       hostSite: z.string().min(1).max(64).optional(),
       formEnabled: z.boolean().optional(),
       smsConsentEnabled: z.boolean().optional(),
@@ -130,6 +158,14 @@ export const landingPagesRouter = router({
     }))
     .mutation(async ({ input }) => {
       const { id, ...data } = input;
+      if (data.purpose || data.pageType || data.basePageId !== undefined) {
+        const current = await getLandingPageById(id);
+        await assertSearchPage({
+          purpose: data.purpose ?? current?.purpose,
+          pageType: data.pageType ?? current?.pageType,
+          basePageId: data.basePageId === undefined ? current?.basePageId : data.basePageId,
+        });
+      }
       await updateLandingPage(id, data as any);
       return { success: true };
     }),
@@ -151,6 +187,8 @@ export const landingPagesRouter = router({
       const id = await createLandingPage({
         title: `${page.title} (Copy)`,
         slug: newSlug,
+        // A copied search page would be blank without these.
+        ...(page.purpose === "home_search" && { purpose: page.purpose, basePageId: page.basePageId, pageType: page.pageType, hostSite: page.hostSite }),
         headline: page.headline ?? undefined,
         subheadline: page.subheadline ?? undefined,
         bodyText: page.bodyText ?? undefined,

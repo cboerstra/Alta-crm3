@@ -24,6 +24,7 @@ import BulkEmailPanel from "@/components/settings/BulkEmailPanel";
 import AiSettingsPanel from "@/components/settings/AiSettingsPanel";
 import MediaLibraryPanel from "@/components/settings/MediaLibraryPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
+import StreetViewPanel from "@/components/settings/StreetViewPanel";
 
 // Module-level constant so it's available in mutation callbacks (before component renders)
 const SMS_TEMPLATE_DEFAULTS: Record<string, string> = {
@@ -1275,7 +1276,8 @@ export default function SettingsPage() {
           <SecurityPanel />
         </TabsContent>
 
-        <TabsContent value="general">
+        <TabsContent value="general" className="space-y-4">
+          <StreetViewPanel />
           <Card className="border-0 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base" style={{ fontFamily: "Raleway, sans-serif" }}>General Settings</CardTitle>

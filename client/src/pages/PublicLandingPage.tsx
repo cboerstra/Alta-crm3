@@ -15,6 +15,7 @@ import {
   initPixel, trackPageView, trackConversion,
   detectPixelInMarkup, adoptExternalPixel, pageViewEventId,
 } from "@/lib/metaPixel";
+import HomeSearchPage from "./HomeSearchPage";
 import { consentSatisfied, type ConsentPage } from "@shared/landingConsent";
 
 const TEMPLATE_HEAD_ATTR = "data-alta-template-head";
@@ -249,6 +250,9 @@ export default function PublicLandingPage() {
   const [smsConsent, setSmsConsent] = useState(false);
   const [contactOptIn, setContactOptIn] = useState(false);
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
+  // Home Filter Search pages: the home whose form is open, and those already asked about.
+  const [askingHomeId, setAskingHomeId] = useState<number | null>(null);
+  const [askedHomeIds, setAskedHomeIds] = useState<number[]>([]);
 
   // ─── Embedded HTML state ───
   const htmlContainerRef = useRef<HTMLDivElement>(null);
@@ -310,15 +314,21 @@ export default function PublicLandingPage() {
   }, [pixelConfig?.enabled, pixelConfig?.pixelId, attributionReady, params.slug, pastedPixelId]);
 
   const submitLead = trpc.leads.captureFromLandingPage.useMutation({
-    onSuccess: (data) => {
+    onSuccess: (data, sent) => {
       // Browser-side conversion, sharing its event id with the server event so
       // Meta counts one conversion rather than two.
       const eventId = attributionRef.current.eventId;
       if (eventId && (pixelConfig?.enabled || pastedPixelId)) {
         trackConversion(pixelConfig?.eventName || "Lead", eventId, {
           content_name: page?.title,
-          content_category: "mortgage_lead",
+          content_category: page?.purpose === "home_search" ? "real_estate_lead" : "mortgage_lead",
         });
+      }
+      if (sent.homeId) {
+        // Stay on the search so they can keep looking.
+        setAskedHomeIds((ids) => [...ids, sent.homeId!]);
+        setAskingHomeId(null);
+        return;
       }
       if (data.joinUrl) {
         window.sessionStorage.setItem(`lp:${params.slug}:joinUrl`, data.joinUrl);
@@ -356,8 +366,9 @@ export default function PublicLandingPage() {
     const timePart = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     return `${datePart} at ${timePart}${session.label ? ` - ${session.label}` : ""}`;
   };
-  const accentColor = page?.accentColor || "#C9A84C";
-  const hasHtmlBackground = !!(page as any)?.backgroundHtmlUrl;
+  const isHomeSearch = page?.purpose === "home_search";
+  const accentColor = isHomeSearch ? "#1345fe" : page?.accentColor || "#C9A84C";
+  const hasHtmlBackground = !isHomeSearch && !!(page as any)?.backgroundHtmlUrl;
   const hasImageBackground = !!page?.artworkUrl && !hasHtmlBackground;
   const hasBackground = hasHtmlBackground || hasImageBackground;
   const logoSize = (page as any)?.logoSize ?? 64;
@@ -498,6 +509,7 @@ export default function PublicLandingPage() {
       smsConsent: askSmsConsent && smsConsent,
       contactOptIn,
       webinarSessionId,
+      homeId: isHomeSearch ? askingHomeId ?? undefined : undefined,
       attribution: toSubmitPayload(attributionRef.current),
     });
   };
@@ -561,18 +573,18 @@ export default function PublicLandingPage() {
   // ─── Form card content (shared between normal and embedded modes) ───
   const formCardContent = (
     <div
-      className={`${EMBEDDED_FORM_CARD_CLASS} bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 md:p-8 border border-white/20`}
+      className={isHomeSearch ? undefined : `${EMBEDDED_FORM_CARD_CLASS} bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-6 md:p-8 border border-white/20`}
       style={formEmbedded ? { fontFamily: embeddedTextStyle?.fontFamily, textAlign: "left" } : undefined}
     >
       {/* Logo — shown inside the card in normal mode; embedded templates provide their own page branding. */}
-      {!formEmbedded && foregroundLogos.length > 0 && (
+      {!formEmbedded && !isHomeSearch && foregroundLogos.length > 0 && (
         <div className="flex items-center justify-center gap-4 mb-4">
           {foregroundLogos.map((item) => (
             <img key={item.mediaId} src={item.media!.fileUrl} alt={item.media!.label || ""} style={{ height: `${logoSize}px` }} className="object-contain" />
           ))}
         </div>
       )}
-      {!formEmbedded && (page.headline || page.title) && (
+      {!formEmbedded && !isHomeSearch && (page.headline || page.title) && (
         <div className="text-center mb-4">
           <h2 className="text-lg font-bold text-gray-900 leading-tight" style={embeddedHeadingStyle ?? { fontFamily: "Raleway, sans-serif" }}>
             {page.headline || page.title}
@@ -668,6 +680,23 @@ export default function PublicLandingPage() {
       </div>
     </div>
   );
+
+  if (isHomeSearch) {
+    return (
+      <HomeSearchPage
+        page={page}
+        asking={askingHomeId}
+        onAsk={(id) => { submitLead.reset(); setAskingHomeId(id); }}
+        asked={askedHomeIds}
+        form={formEnabled ? (
+          <>
+            {formCardContent}
+            {submitLead.error && <p role="alert" className="mt-3 text-sm text-red-700">Your request didn't send. {submitLead.error.message.startsWith("[") ? "Check your name and email." : submitLead.error.message}</p>}
+          </>
+        ) : null}
+      />
+    );
+  }
 
   // ═══════════════════════════════════════════════════════════
   // EMBEDDED MODE — HTML template is rendered as page content,

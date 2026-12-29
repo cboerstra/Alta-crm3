@@ -12,6 +12,7 @@ export const API_SCOPES = {
   "media:write": "Create ads: upload images and Reels",
   "landing_pages:read": "Read landing pages",
   "landing_pages:write": "Create landing pages",
+  "landing_pages:edit": "Edit landing pages",
   "campaigns:write": "Create campaigns",
   "campaigns:publish": "Publish campaigns to Meta (they start paused)",
   "campaigns:read": "Get stats from Meta",
