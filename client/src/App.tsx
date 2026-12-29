@@ -32,6 +32,8 @@ import PublicPropertyPage from "./pages/PublicPropertyPage";
 import { BASE_PAGE_META, tokenFromSlug } from "@shared/propertyPage";
 import PublicLandingThanks from "./pages/PublicLandingThanks";
 import PublicBooking from "./pages/PublicBooking";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import SmsOptIn from "./pages/SmsOptIn";
@@ -138,6 +140,8 @@ function Router() {
       <Route path="/lp/:slug/thanks" component={PublicLandingThanks} />
       <Route path="/lp/:slug" component={PublicLp} />
       <Route path="/schedule/:slug" component={PublicBooking} />
+      <Route path="/about" component={About} />
+      <Route path="/contact" component={Contact} />
       <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsOfService} />
       <Route path="/sms-optin" component={SmsOptIn} />

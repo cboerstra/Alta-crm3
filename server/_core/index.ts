@@ -18,6 +18,7 @@ import { securityHeaders, sandboxUploads, rateLimit, requireSession } from "./se
 import { websiteCors } from "./websiteCors";
 import { registerWebsiteLeadRoute } from "../websiteLeads";
 import { registerPublicApi } from "../publicApi";
+import { registerAgentRoutes } from "../agentReady";
 import { registerDocumentDownloadRoute, registerMismoDownloadRoute } from "../websiteStaffApi";
 import { getIntegration, createSmsMessage, logActivity, getLeads, updateLead, migrateDefaultSmsTemplates, runAutoMigrations } from "../db";
 
@@ -98,6 +99,9 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+
+  // ── robots.txt, sitemap.xml, llms.txt and the public MCP server ────────────
+  registerAgentRoutes(app);
 
   // ── Website Lead Capture (from altamortgagegroup.net) ───────────────────────
   registerWebsiteLeadRoute(app);
@@ -438,6 +442,7 @@ async function startServer() {
       }
       const { getLandingPageBySlug, getLandingPageLogos } = await import("../db");
       const page = await getLandingPageBySlug(req.params.slug);
+      if (!page) res.locals.missing = true; // answered with a 404
       if (!page || !page.isActive) { next(); return; }
 
       // Get the first foreground logo URL for og:image

@@ -21,7 +21,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { getLoginUrl, isManus } from "@/const";
+import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
   HousePlus,
@@ -58,6 +58,7 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { usePushAlerts } from "@/hooks/usePushAlerts";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
+import SignedOutHome from "./SignedOutHome";
 import { Button } from "./ui/button";
 
 
@@ -118,38 +119,7 @@ export default function DashboardLayout({
     return <DashboardLayoutSkeleton />;
   }
 
-  if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-brand-green-dark via-brand-green to-brand-green-light">
-        <div className="flex flex-col items-center gap-8 p-10 max-w-md w-full bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl">
-          <div className="flex flex-col items-center gap-2">
-            <img src="/alta-logo.png" alt="Alta Mortgage Group" className="h-24 w-auto mb-2" />
-            <p className="text-xs font-medium text-brand-gold tracking-widest uppercase">Clarke &amp; Associates · CRM</p>
-          </div>
-          <div className="text-center">
-            <h2 className="text-lg font-semibold text-gray-800">Sign in to continue</h2>
-            <p className="text-sm text-gray-500 mt-1">
-              Access to this platform requires authentication.
-            </p>
-          </div>
-          <Button
-            onClick={() => {
-              if (isManus()) {
-                window.location.href = getLoginUrl();
-              } else {
-                window.location.href = "/login";
-              }
-            }}
-            size="lg"
-            className="w-full bg-brand-green hover:bg-brand-green-dark text-white shadow-lg hover:shadow-xl transition-all text-base font-semibold"
-          >
-            Sign in
-          </Button>
-          <div className="w-16 h-1 rounded-full bg-brand-gold" />
-        </div>
-      </div>
-    );
-  }
+  if (!user) return <SignedOutHome signInHref={getLoginUrl()} />;
 
   return (
     <SidebarProvider

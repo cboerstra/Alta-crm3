@@ -72,7 +72,7 @@ export default function Login() {
 
         <Card className="border shadow-md">
           <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl font-heading">Sign in</CardTitle>
+            <CardTitle className="text-xl font-heading"><h1>Sign in</h1></CardTitle>
             <CardDescription>Enter your credentials to access the CRM</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
