@@ -63,19 +63,19 @@ export default function BulkEmailPanel() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="h-4 w-4" /> Bulk email for agent campaigns (Brevo)
+            <Users className="h-4 w-4" /> Real estate email (Brevo)
           </CardTitle>
           {s?.configured && (
             <div className="flex items-center gap-2">
               <Badge variant={s.enabled ? "default" : "secondary"}>{s.enabled ? "On" : "Off"}</Badge>
               <Switch checked={s.enabled} disabled={toggle.isPending}
-                onCheckedChange={(enabled) => toggle.mutate({ enabled })} aria-label="Use bulk email for agent campaigns" />
+                onCheckedChange={(enabled) => toggle.mutate({ enabled })} aria-label="Use Brevo for real estate email" />
             </div>
           )}
         </div>
         <CardDescription>
-          Email campaigns to real estate agents and real-estate prospects go out through this sender, from your own
-          domain, a set number per day. Mortgage email keeps using Gmail. In Brevo, find these under
+          Real estate campaigns, landing page confirmations and saved-homes emails go out through this sender, from your
+          own domain. Campaigns send a set number per day. Mortgage email keeps using Gmail. In Brevo, find these under
           <strong> SMTP &amp; API → SMTP</strong>.
         </CardDescription>
       </CardHeader>

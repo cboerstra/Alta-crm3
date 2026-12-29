@@ -5,7 +5,7 @@
  * - accessToken   → Gmail App Password (16-char, no spaces)
  */
 import nodemailer from "nodemailer";
-import type { Transporter } from "nodemailer";
+import type { SendMailOptions, Transporter } from "nodemailer";
 import fs from "fs";
 import path from "path";
 
@@ -84,6 +84,20 @@ async function resolvePdfBuffer(attachmentUrl: string): Promise<{ buffer: Buffer
   }
 }
 
+/** The message as nodemailer takes it, with the PDF attached if there is one. */
+export async function toMailOptions(opts: SendEmailOptions): Promise<SendMailOptions> {
+  const pdf = opts.attachmentUrl ? await resolvePdfBuffer(opts.attachmentUrl) : null;
+  return {
+    from: opts.from,
+    to: opts.to,
+    subject: opts.subject,
+    html: opts.html,
+    text: opts.text ?? opts.html.replace(/<[^>]+>/g, ""),
+    headers: opts.headers,
+    ...(pdf && { attachments: [{ filename: pdf.filename, content: pdf.buffer, contentType: "application/pdf" }] }),
+  };
+}
+
 /**
  * Send an email via Gmail SMTP.
  * Returns true on success, throws on failure.
@@ -93,30 +107,5 @@ export async function sendEmail(
   appPassword: string,
   opts: SendEmailOptions
 ): Promise<void> {
-  const transporter = createGmailTransporter(gmailAddress, appPassword);
-
-  const mailOptions: Parameters<typeof transporter.sendMail>[0] = {
-    from: opts.from,
-    to: opts.to,
-    subject: opts.subject,
-    html: opts.html,
-    text: opts.text ?? opts.html.replace(/<[^>]+>/g, ""),
-    headers: opts.headers,
-  };
-
-  // Attach PDF
-  if (opts.attachmentUrl) {
-    const result = await resolvePdfBuffer(opts.attachmentUrl);
-    if (result) {
-      mailOptions.attachments = [
-        {
-          filename: result.filename,
-          content: result.buffer,
-          contentType: "application/pdf",
-        },
-      ];
-    }
-  }
-
-  await transporter.sendMail(mailOptions);
+  await createGmailTransporter(gmailAddress, appPassword).sendMail(await toMailOptions(opts));
 }

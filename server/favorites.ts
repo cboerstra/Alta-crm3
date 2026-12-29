@@ -19,6 +19,7 @@ import { alertAdminsOfLead } from "./adminAlerts";
 import { rateLimit, safeEqual } from "./_core/security";
 import { websiteCors } from "./_core/websiteCors";
 import { getDb, getLeadById, logActivity } from "./db";
+import { FREE_HOME_SEARCH_HEADER } from "./emailBranding";
 import { sendEmail } from "./emailService";
 import { isWebsiteOrigin } from "./websites";
 
@@ -155,7 +156,7 @@ export function favoritesEmail(firstName: string, homes: LeadFavorite[], link: s
       </td></tr>`;
   const body = `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#222">
-      <div style="background:#0D155D;padding:18px;text-align:center"><img src="https://freehomesearchutah.com/assets/img/equity-logo-white.png" alt="Equity Real Estate" style="height:48px"></div>
+      ${FREE_HOME_SEARCH_HEADER}
       <div style="padding:22px 18px">
         <p style="font-size:16px;margin:0 0 6px">Hi ${escapeHtml(firstName)},</p>
         <p style="font-size:16px;margin:0 0 10px">Here ${homes.length === 1 ? "is the home" : `are the ${homes.length} homes`} you saved. Your hearts will be waiting when you come back.</p>
@@ -191,7 +192,7 @@ export async function sendDueFavoritesEmails(): Promise<number> {
 
     const mail = favoritesEmail(lead.firstName, homes, withLeadCode(link.resultsUrl, lead.id, link.code),
       `${APP_URL}/api/v1/leads/${lead.id}/favorites/stop?k=${link.code}`);
-    if (await sendEmail({ to: lead.email, ...mail })) {
+    if (await sendEmail({ to: lead.email, ...mail, realEstate: true })) {
       sent++;
       await db.update(leadFavoriteLinks).set({ emailedAt: new Date() }).where(mine);
       await logActivity({
