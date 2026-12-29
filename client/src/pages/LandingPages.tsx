@@ -18,6 +18,7 @@ import { Plus, FileText, Copy, Trash2, Edit, Upload, Image, FileIcon, X, Eye, Ca
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { IntegrateCodeDialog } from "@/components/IntegrateCodeDialog";
+import { hasIntegratedForm } from "@shared/embeddedForm";
 import { useWebsites } from "@/lib/websites";
 import { Link } from "wouter";
 import { PURPOSE_LABELS, type LandingPurpose } from "@shared/homeSearch";
@@ -202,6 +203,8 @@ function smartPrepareLandingPageHtml(html: string) {
 
 async function prepareHtmlFileForLandingPage(file: File) {
   const html = await file.text();
+  // A page whose form Integrate Code already wired works as it is; swapping the form out would break it.
+  if (hasIntegratedForm(html)) return { file, changed: false };
   const prepared = smartPrepareLandingPageHtml(html);
   if (!prepared.changed) return { file, changed: false };
 
