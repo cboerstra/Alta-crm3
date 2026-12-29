@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, like, or, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql, like, or, inArray, isNotNull, isNull, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql2 from "mysql2/promise";
 import {
@@ -21,6 +21,7 @@ import {
   landingPageMedia,
   mediaLibrary,
   propertyPages, propertyHomes, propertyComments,
+  leadFavorites, leadFavoriteLinks,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { leadTypeForPage, type LeadType } from "@shared/leadType";
@@ -921,6 +922,13 @@ async function deletePropertyPages(leadIds: number[]): Promise<void> {
   await db.delete(propertyPages).where(inArray(propertyPages.id, pageIds));
 }
 
+async function deleteFavorites(leadIds: number[]): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(leadFavorites).where(inArray(leadFavorites.leadId, leadIds));
+  await db.delete(leadFavoriteLinks).where(inArray(leadFavoriteLinks.leadId, leadIds));
+}
+
 export async function deleteLead(id: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
@@ -928,6 +936,7 @@ export async function deleteLead(id: number): Promise<void> {
   await db.delete(activityLog).where(eq(activityLog.leadId, id));
   await db.delete(smsMessages).where(eq(smsMessages.leadId, id));
   await db.delete(emailReminders).where(eq(emailReminders.leadId, id));
+  await deleteFavorites([id]);
   await deletePropertyPages([id]);
   await db.delete(leads).where(eq(leads.id, id));
 }
@@ -939,6 +948,7 @@ export async function deleteLeads(ids: number[]): Promise<void> {
   await db.delete(activityLog).where(inArray(activityLog.leadId, ids));
   await db.delete(smsMessages).where(inArray(smsMessages.leadId, ids));
   await db.delete(emailReminders).where(inArray(emailReminders.leadId, ids));
+  await deleteFavorites(ids);
   await deletePropertyPages(ids);
   await db.delete(leads).where(inArray(leads.id, ids));
 }
@@ -969,6 +979,17 @@ export async function acceptInvite(token: string): Promise<void> {
     .update(pendingInvites)
     .set({ acceptedAt: new Date() })
     .where(eq(pendingInvites.token, token));
+}
+
+/** Marks an unused, unexpired invite as used. False when someone else got there first. */
+export async function claimInvite(token: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [result] = await db
+    .update(pendingInvites)
+    .set({ acceptedAt: new Date() })
+    .where(and(eq(pendingInvites.token, token), isNull(pendingInvites.acceptedAt), gt(pendingInvites.expiresAt, new Date())));
+  return Number((result as any)?.affectedRows ?? 0) === 1;
 }
 
 export async function listInvites(invitedBy?: number) {
@@ -1801,6 +1822,32 @@ export async function runAutoMigrations(): Promise<void> {
   // Created idempotently so an existing Hostinger database picks them up on the
   // next restart without a manual migration step.
   const marketingTables: { name: string; sql: string }[] = [
+    {
+      name: "lead_favorites",
+      sql: `CREATE TABLE IF NOT EXISTS lead_favorites (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        leadId INT NOT NULL,
+        mls VARCHAR(16) NOT NULL,
+        address VARCHAR(255) NOT NULL,
+        price INT NULL,
+        broker VARCHAR(128) NULL,
+        favoritedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        removedAt TIMESTAMP NULL DEFAULT NULL,
+        UNIQUE KEY uq_lead_favorites_home (leadId, mls)
+      )`,
+    },
+    {
+      name: "lead_favorite_links",
+      sql: `CREATE TABLE IF NOT EXISTS lead_favorite_links (
+        leadId INT PRIMARY KEY,
+        code VARCHAR(32) NOT NULL,
+        resultsUrl VARCHAR(512) NULL,
+        changedAt TIMESTAMP NULL DEFAULT NULL,
+        emailDueAt TIMESTAMP NULL DEFAULT NULL,
+        emailedAt TIMESTAMP NULL DEFAULT NULL,
+        emailsOffAt TIMESTAMP NULL DEFAULT NULL
+      )`,
+    },
     {
       name: "property_pages",
       sql: `CREATE TABLE IF NOT EXISTS property_pages (

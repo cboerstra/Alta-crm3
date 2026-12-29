@@ -55,7 +55,27 @@ export type DetectedForm = {
   inputs: DetectedInput[];
   /** Existing `action` attribute (for context only). */
   action: string | null;
+  /** What Integrate Code set last time, so reapplying doesn't lose it. Null on a form it hasn't wired. */
+  current: IntegrationSettings | null;
 };
+
+export type IntegrationSettings = {
+  apiKey: string;
+  source: string;
+  loanType: string;
+  successRedirect: string;
+  successMessage: string;
+};
+
+/**
+ * Why a success redirect would break things, or null. Uploaded files can't run
+ * code, so a results page there can't save hearts, and visitors get no private link.
+ */
+export function redirectProblem(redirect: string): string | null {
+  return /^(?:https?:\/\/[^/]+)?\/?uploads\//i.test(redirect.trim())
+    ? "This is an uploaded file, so hearts and other buttons that need code won't work there, and the confirmation email won't get the visitor's private link. Use the page's address on your website, e.g. https://freehomesearchutah.com/weber-homes/"
+    : null;
+}
 
 export type DetectionResult = {
   forms: DetectedForm[];
@@ -188,6 +208,15 @@ export function detectForms(html: string): DetectionResult {
       inputCount: inputs.length,
       inputs,
       action: formEl.getAttribute("action"),
+      current: formEl.hasAttribute("data-alta-form")
+        ? {
+            apiKey: formEl.getAttribute("data-api-key") ?? "",
+            source: formEl.getAttribute("data-source") ?? "",
+            loanType: formEl.getAttribute("data-loan-type") ?? "",
+            successRedirect: formEl.getAttribute("data-success-redirect") ?? "",
+            successMessage: formEl.getAttribute("data-success-message") ?? "",
+          }
+        : null,
     };
   });
 

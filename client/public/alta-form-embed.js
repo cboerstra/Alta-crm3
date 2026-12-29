@@ -149,8 +149,9 @@
     }
   }
 
-  function showSuccess(form) {
-    var redirect = form.getAttribute("data-success-redirect");
+  /** redirectUrl: the page's redirect with the visitor's own id and code added by the CRM. */
+  function showSuccess(form, redirectUrl) {
+    var redirect = redirectUrl || form.getAttribute("data-success-redirect");
     if (redirect) {
       window.location.href = redirect;
       return;
@@ -221,6 +222,8 @@
       source: form.getAttribute("data-source") || "website_form",
     };
     if (fields.loanType) payload.loanType = fields.loanType;
+    var redirect = form.getAttribute("data-success-redirect");
+    if (redirect) payload.successRedirect = new URL(redirect, document.baseURI).toString();
     // On a CRM landing page, say which one so the lead is filed under it.
     var page = /^\/lp\/([^\/]+)/.exec(window.location.pathname);
     if (page) payload.pageSlug = page[1];
@@ -241,7 +244,7 @@
       .then(function (result) {
         setSubmitting(form, false);
         if (result.ok && result.data && result.data.success) {
-          showSuccess(form);
+          showSuccess(form, result.data.redirectUrl);
         } else {
           var msg =
             (result.data && result.data.error) ||

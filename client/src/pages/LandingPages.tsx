@@ -1108,7 +1108,7 @@ export default function LandingPages() {
                     <div>
                       <Label className="font-semibold">Confirmation email</Label>
                       <p className="text-xs text-muted-foreground">
-                        Sent right after someone submits the form. Use {"{{firstName}}"}, {"{{lastName}}"} or {"{{fullName}}"} to personalize.
+                        Sent right after someone submits the form. Use {"{{firstName}}"}, {"{{lastName}}"} or {"{{fullName}}"} to personalize. When the form sends people to a results page, {"{{resultsLink}}"} is their own link back to it.
                       </p>
                     </div>
                     {hasWebinarMismatch(form) && (

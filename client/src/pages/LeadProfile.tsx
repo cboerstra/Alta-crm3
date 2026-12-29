@@ -14,7 +14,7 @@ import { Link as RouteLink, useLocation, useParams, useSearch } from "wouter";
 import {
   ArrowLeft, Mail, Phone, MapPin, Calendar, MessageSquare, Send,
   Sparkles, Clock, User, FileText, Zap, ChevronRight, Link, CheckCircle, XCircle, AlertCircle,
-  ClipboardList,
+  ClipboardList, Heart,
 } from "lucide-react";
 import { toast } from "sonner";
 import { TextButton } from "@/components/TextButton";
@@ -68,6 +68,7 @@ export default function LeadProfile() {
     (a) => a.email.toLowerCase() === (lead?.email ?? "").toLowerCase()
   );
   const { data: activity, refetch: refetchActivity } = trpc.leads.getActivity.useQuery({ leadId });
+  const { data: favorites } = trpc.leads.getFavorites.useQuery({ leadId });
   const { data: smsMessages, refetch: refetchSms } = trpc.sms.getByLead.useQuery({ leadId });
   const { data: communications } = trpc.leads.getCommunications.useQuery({ leadId });
   const { data: nextWebinar } = trpc.sms.getNextWebinarLink.useQuery({ leadId });
@@ -250,6 +251,7 @@ export default function LeadProfile() {
             <TabsList className="h-auto max-w-full flex-wrap justify-start bg-muted/30">
               <TabsTrigger value="activity">Activity</TabsTrigger>
               {lead.leadType === "real_estate" && <TabsTrigger value="homes">Property Page</TabsTrigger>}
+              <TabsTrigger value="favorites">Favorites{favorites?.length ? ` (${favorites.length})` : ""}</TabsTrigger>
               <TabsTrigger value="communications">Communications</TabsTrigger>
               <TabsTrigger value="notes">Notes</TabsTrigger>
               <TabsTrigger value="sms">SMS</TabsTrigger>
@@ -288,6 +290,32 @@ export default function LeadProfile() {
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground text-center py-8">No activity yet</p>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="favorites">
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-4">
+                  {favorites && favorites.length > 0 ? (
+                    favorites.map((home) => (
+                      <div key={home.id} className="flex items-start justify-between gap-3 py-3 border-b border-border/30 last:border-0">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{home.address}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            MLS #{home.mls}{home.broker ? ` · ${home.broker}` : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground/60 mt-1">
+                            <Heart className="h-3 w-3 inline mr-1 fill-red-500 text-red-500" />
+                            {new Date(home.favoritedAt).toLocaleString()}
+                          </p>
+                        </div>
+                        {home.price && <p className="text-sm font-semibold shrink-0">${home.price.toLocaleString()}</p>}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-8">No favorite homes yet</p>
                   )}
                 </CardContent>
               </Card>
