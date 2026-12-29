@@ -121,6 +121,17 @@ describe("website lead form", () => {
     expect(bodies[2].match(/lead=7&amp;k=c0de/g)).toHaveLength(1);
   });
 
+  it("puts the FreeHomeSearchUtah logo on that site's emails only", async () => {
+    const page = { id: 5, confirmationEmailSubject: "S", confirmationEmailBody: "Hi" };
+    const lead = { id: 7, firstName: "Test", lastName: "Visitor" };
+    await queuePageConfirmation({ ...page, hostSite: "freehomesearchutah" }, lead);
+    await queuePageConfirmation({ ...page, hostSite: "altamortgagecrm" }, lead);
+    const bodies = createEmailReminder.mock.calls.map(([email]) => email.body as string);
+    expect(bodies[0].indexOf("fhsu-logo.jpg")).toBeGreaterThan(-1);
+    expect(bodies[0].indexOf("fhsu-logo.jpg")).toBeLessThan(bodies[0].indexOf("Hi</div>"));
+    expect(bodies[1]).not.toContain("fhsu-logo");
+  });
+
   it("still refuses a wrong key", async () => {
     expect((await send({ pageSlug: "homes" }, "nope")).status).toBe(401);
     expect(createLead).not.toHaveBeenCalled();

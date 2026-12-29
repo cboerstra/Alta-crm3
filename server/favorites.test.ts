@@ -37,6 +37,8 @@ describe("favorites", () => {
     const row = { id: 1, leadId: 12, mls: "2191471", address: home.address, price: 389900, broker: home.broker, favoritedAt: new Date(), removedAt: null };
     const { subject, body } = favoritesEmail("<Test>", [row, { ...row, id: 2, mls: "2208244" }], "https://a.b/?lead=12&k=c", "https://a.b/stop?k=c");
     expect(subject).toBe("Your 2 saved homes");
+    expect(body.indexOf("fhsu-logo.jpg")).toBeLessThan(body.indexOf("Hi "));
+    expect(body).not.toContain("equity-logo");
     for (const text of ["Hi &lt;Test&gt;", "$389,900", "MLS #2208244", "Courtesy of ERA Brokers", "5452345-SA00", "https://a.b/?lead=12&amp;k=c", "https://a.b/stop?k=c"]) {
       expect(body).toContain(text);
     }

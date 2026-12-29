@@ -9,13 +9,17 @@ import { getDb, getLeadById, getWebinarById, getWebinarSessionById, getSmsTempla
 import { emailReminders, leads, integrations } from "../drizzle/schema";
 import { eq, and, lte } from "drizzle-orm";
 import { notifyOwner } from "./_core/notification";
-import { sendEmail as sendGmailEmail } from "./email";
+import { sendEmail as sendGmailEmail, toMailOptions } from "./email";
+import { getBulkSender, recordBulkError } from "./bulkEmail";
+import { classifySendFailure } from "./campaignSend";
 
 export type EmailPayload = {
   to: string;
   subject: string;
   body: string;
   attachmentUrl?: string;
+  /** Goes out from the brokerage's own address (Settings → Email → Brevo) when that is on. */
+  realEstate?: boolean;
 };
 
 /**
@@ -43,18 +47,54 @@ export async function getGmailCredentials(): Promise<{ gmailAddress: string; app
   return { gmailAddress: row.accountEmail, appPassword: row.accessToken };
 }
 
+const toHtml = (body: string) => (body.includes("<") ? body : `<p>${body.replace(/\n/g, "<br>")}</p>`);
+
+/**
+ * Sends through the bulk sender. "unavailable" means the email certainly didn't
+ * go, because the sender is off or refusing mail, so Gmail may try instead.
+ */
+async function sendViaBulkSender(payload: EmailPayload): Promise<"sent" | "failed" | "unavailable"> {
+  const bulk = await getBulkSender();
+  if (!bulk) return "unavailable";
+  try {
+    const name = (bulk.fromName ?? "").replace(/[<>"]/g, "");
+    const mail = await toMailOptions({
+      from: name ? `${name} <${bulk.fromEmail}>` : bulk.fromEmail,
+      to: payload.to,
+      subject: payload.subject,
+      html: toHtml(payload.body),
+      attachmentUrl: payload.attachmentUrl,
+    });
+    await bulk.transporter.sendMail({ ...mail, replyTo: bulk.replyTo });
+    console.log(`[Email] Sent via bulk sender to ${payload.to}: ${payload.subject}`);
+    return "sent";
+  } catch (error) {
+    console.error("[Email] Bulk sender failed:", error);
+    if (classifySendFailure(error) !== "stop") return "failed";
+    await recordBulkError(error).catch(() => {});
+    return "unavailable";
+  } finally {
+    bulk.transporter.close();
+  }
+}
+
 /**
  * Send an email via Gmail SMTP if configured, otherwise log and notify owner.
+ * Real estate email goes through the bulk sender first.
  */
 export async function sendEmail(payload: EmailPayload): Promise<boolean> {
   try {
+    if (payload.realEstate) {
+      const result = await sendViaBulkSender(payload);
+      if (result !== "unavailable") return result === "sent";
+    }
     const creds = await getGmailCredentials();
     if (creds) {
       await sendGmailEmail(creds.gmailAddress, creds.appPassword, {
         from: `Clarke & Associates CRM <${creds.gmailAddress}>`,
         to: payload.to,
         subject: payload.subject,
-        html: payload.body.includes("<") ? payload.body : `<p>${payload.body.replace(/\n/g, "<br>")}</p>`,
+        html: toHtml(payload.body),
         attachmentUrl: payload.attachmentUrl,
       });
       console.log(`[Email] Sent via Gmail to ${payload.to}: ${payload.subject}`);
@@ -145,6 +185,7 @@ export async function processPendingReminders(): Promise<number> {
         leadId: emailReminders.leadId,
         webinarId: emailReminders.webinarId,
         leadEmail: leads.email,
+        leadType: leads.leadType,
       })
       .from(emailReminders)
       .innerJoin(leads, eq(emailReminders.leadId, leads.id))
@@ -205,6 +246,8 @@ export async function processPendingReminders(): Promise<number> {
         subject: emailSubject,
         body: emailBody,
         attachmentUrl: reminder.attachmentUrl ?? undefined,
+        // A landing page's own confirmation; webinar emails have a webinarId.
+        realEstate: reminder.type === "registration_confirmation" && !reminder.webinarId && reminder.leadType === "real_estate",
       });
 
       await db.update(emailReminders)
