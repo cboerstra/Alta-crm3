@@ -6,6 +6,8 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { getLoginUrl } from "./const";
+import { registerAgentTools } from "./lib/webmcp";
+import { PUBLIC_PAGES } from "@shared/publicPages";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -60,6 +62,9 @@ createRoot(document.getElementById("root")!).render(
     </QueryClientProvider>
   </trpc.Provider>
 );
+
+// Offer our contact details to AI agents, on the public pages only
+if (PUBLIC_PAGES.some((p) => p.path === window.location.pathname)) void registerAgentTools();
 
 // Register the service worker so the CRM can be installed on iPhone/Android
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
