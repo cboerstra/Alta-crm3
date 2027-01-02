@@ -15,7 +15,7 @@ import {
 } from "../marketingDb";
 import { getLandingPageById, getLandingPageBySlug, updateLandingPage } from "../db";
 import {
-  buildDestinationUrl,
+  campaignDestinationUrl,
   getPublicBaseUrl,
   publishCampaign,
   setCampaignDelivery,
@@ -139,16 +139,7 @@ export const adCampaignsRouter = router({
       ]);
 
       const baseUrl = getPublicBaseUrl();
-      const destinationUrl = page && baseUrl
-        ? buildDestinationUrl({
-            baseUrl,
-            slug: page.slug,
-            utmSource: campaign.utmSource,
-            utmMedium: campaign.utmMedium,
-            utmCampaign: campaign.utmCampaign ?? campaign.name,
-            utmContent: campaign.utmContent,
-          })
-        : null;
+      const destinationUrl = page && baseUrl ? await campaignDestinationUrl(campaign, page, baseUrl) : null;
 
       // CRM-side outcomes, which is what makes this different from Ads Manager.
       const totals = metrics.reduce(
@@ -394,17 +385,7 @@ export const adCampaignsRouter = router({
       if (!page) return { url: null, reason: "Landing page not found" };
       const baseUrl = getPublicBaseUrl();
       if (!baseUrl) return { url: null, reason: "PUBLIC_BASE_URL is not configured" };
-      return {
-        url: buildDestinationUrl({
-          baseUrl,
-          slug: page.slug,
-          utmSource: campaign.utmSource,
-          utmMedium: campaign.utmMedium,
-          utmCampaign: campaign.utmCampaign ?? campaign.name,
-          utmContent: campaign.utmContent,
-        }),
-        reason: null,
-      };
+      return { url: await campaignDestinationUrl(campaign, page, baseUrl), reason: null };
     }),
 
   publish: adminProcedure

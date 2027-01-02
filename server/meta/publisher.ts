@@ -157,6 +157,22 @@ export function buildDestinationUrl(opts: {
   return `${base}?${params.toString()}&${macros}`;
 }
 
+/** The link a campaign's ad uses, on the website that hosts its landing page. */
+export async function campaignDestinationUrl(
+  campaign: Pick<AdCampaign, "name" | "utmSource" | "utmMedium" | "utmCampaign" | "utmContent">,
+  page: { slug: string; hostSite?: string | null },
+  crmBaseUrl: string,
+): Promise<string> {
+  return buildDestinationUrl({
+    baseUrl: landingPageSiteUrl(page.hostSite, crmBaseUrl, await listWebsites()),
+    slug: page.slug,
+    utmSource: campaign.utmSource,
+    utmMedium: campaign.utmMedium,
+    utmCampaign: campaign.utmCampaign ?? campaign.name,
+    utmContent: campaign.utmContent,
+  });
+}
+
 async function resolveCredentials(): Promise<MetaCredentials> {
   const settings = await getMetaSettings();
   if (!settings?.adAccountId || !settings.accessToken) {
@@ -214,14 +230,7 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
     );
   }
 
-  const destinationUrl = buildDestinationUrl({
-    baseUrl: landingPageSiteUrl((page as any).hostSite, baseUrl, await listWebsites()),
-    slug: page.slug,
-    utmSource: campaign.utmSource,
-    utmMedium: campaign.utmMedium,
-    utmCampaign: campaign.utmCampaign ?? campaign.name,
-    utmContent: campaign.utmContent,
-  });
+  const destinationUrl = await campaignDestinationUrl(campaign, page, baseUrl);
 
   const creativeInput = (campaign.creative ?? {}) as Partial<MetaCreative>;
   if (!creativeInput.primaryText) {
