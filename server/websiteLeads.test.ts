@@ -127,8 +127,8 @@ describe("website lead form", () => {
     await queuePageConfirmation({ ...page, hostSite: "freehomesearchutah" }, lead);
     await queuePageConfirmation({ ...page, hostSite: "altamortgagecrm" }, lead);
     const bodies = createEmailReminder.mock.calls.map(([email]) => email.body as string);
-    expect(bodies[0].indexOf("fhsu-logo.jpg")).toBeGreaterThan(-1);
-    expect(bodies[0].indexOf("fhsu-logo.jpg")).toBeLessThan(bodies[0].indexOf("Hi</div>"));
+    expect(bodies[0].indexOf("fhsu-logo.png")).toBeGreaterThan(-1);
+    expect(bodies[0].indexOf("fhsu-logo.png")).toBeLessThan(bodies[0].indexOf("Hi</div>"));
     expect(bodies[1]).not.toContain("fhsu-logo");
   });
 
