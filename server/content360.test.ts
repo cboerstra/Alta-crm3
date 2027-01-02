@@ -116,6 +116,19 @@ describe("publishing to Content 360", () => {
     ]);
     expect(posts()[0].versions[0]).toMatchObject({ account_id: 0, is_original: true, content: [{ body: "<div>Hi &lt;b&gt;</div><div>line 2</div>" }] });
   });
+  it("posts the square picture on Facebook and the feed picture elsewhere", async () => {
+    store.campaign.creative.squareImageUrl = "/uploads/square.jpg";
+    await caller().publish({ ...all, formats: ["post"], when: "draft" });
+    expect(sent.filter((s) => s.path.endsWith("/initiate")).map((s) => s.body.url)).toEqual([
+      "https://crm.example/uploads/square.jpg", "https://crm.example/uploads/feed.jpg",
+    ]);
+    expect(posts().map((p) => [p.accounts, p.versions[0].content[0].media])).toEqual([[[1], [101]], [[2, 3], [102]]]);
+  });
+  it("posts the square picture everywhere when there is no feed picture", async () => {
+    store.campaign.creative = { primaryText: "Homes", squareImageUrl: "/uploads/square.jpg" };
+    await caller().publish({ ...all, formats: ["post"], when: "draft" });
+    expect(posts().map((p) => p.accounts)).toEqual([[1, 2, 3]]);
+  });
   it("posts right away only when asked to", async () => {
     await caller().publish({ ...all, formats: ["post"], when: "draft" });
     await caller().publish({ ...all, formats: ["post"], when: "now" });

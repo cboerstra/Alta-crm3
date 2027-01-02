@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { accountTakes, CONTENT360_FORMATS, CONTENT360_LABELS, CONTENT360_MEDIA } from "@shared/content360";
+import { accountTakes, CONTENT360_FORMATS, CONTENT360_LABELS, content360Media, type Content360Format, type Content360Kind } from "@shared/content360";
 import type { AdCreative } from "@shared/adCreative";
 import { adminProcedure, router } from "../_core/trpc";
 import { getLandingPageById } from "../db";
@@ -92,28 +92,32 @@ export const content360Router = router({
       const creative = (campaign.creative ?? {}) as AdCreative;
       const baseUrl = getPublicBaseUrl();
       const formats = CONTENT360_FORMATS.filter((f) => input.formats.includes(f));
-      const sent: { format: (typeof formats)[number]; status: string }[] = [];
+      const sent: { kind: Content360Kind; status: string }[] = [];
 
       try {
         // Everything is checked and copied before the first post is made.
         for (const format of formats) {
-          if (!creative[CONTENT360_MEDIA[format]]) throw bad(`Add a ${CONTENT360_LABELS[format]} to the campaign first.`);
+          if (!content360Media(creative, format)) throw bad(`Add a ${CONTENT360_LABELS[format]} to the campaign first.`);
         }
         if (!baseUrl) throw bad("PUBLIC_BASE_URL is not configured, so Content 360 can't fetch the files.");
         const chosen = (await listContent360Accounts(connection)).filter((a) => a.authorized && input.accountIds.includes(a.id));
-        const jobs = formats.map((format) => ({
-          format,
-          url: absoluteMediaUrl(creative[CONTENT360_MEDIA[format]], baseUrl)!,
-          accountIds: chosen.filter((a) => accountTakes(a.provider, format)).map((a) => a.id),
-          mediaId: 0,
-        }));
-        for (const job of jobs) {
-          if (job.accountIds.length) continue;
-          throw bad(job.format === "story"
-            ? "The Stories picture needs a Facebook Page or Instagram account."
-            : `None of the chosen accounts can post the ${CONTENT360_LABELS[job.format]}.`);
+        // One post per format and file: a feed post is two when Facebook has its own square picture.
+        const jobs: { format: Content360Format; kind: Content360Kind; url: string; accountIds: number[]; mediaId: number }[] = [];
+        for (const format of formats) {
+          const accounts = chosen.filter((a) => accountTakes(a.provider, format));
+          if (!accounts.length) {
+            throw bad(format === "story"
+              ? "The Stories picture needs a Facebook Page or Instagram account."
+              : `None of the chosen accounts can post the ${CONTENT360_LABELS[format]}.`);
+          }
+          for (const account of accounts) {
+            const { kind, url } = content360Media(creative, format, account.provider)!;
+            const job = jobs.find((j) => j.format === format && j.kind === kind);
+            if (job) job.accountIds.push(account.id);
+            else jobs.push({ format, kind, url: absoluteMediaUrl(url, baseUrl)!, accountIds: [account.id], mediaId: 0 });
+          }
         }
-        for (const job of jobs) job.mediaId = await copyToContent360(connection, job.url, job.format);
+        for (const job of jobs) job.mediaId = await copyToContent360(connection, job.url, job.kind);
 
         for (const job of jobs) {
           try {
@@ -121,15 +125,15 @@ export const content360Router = router({
               format: job.format, accountIds: job.accountIds, mediaId: job.mediaId,
               text: input.text, title: creative.headline || campaign.name, now: input.when === "now",
             });
-            sent.push({ format: job.format, status: made.status });
+            sent.push({ kind: job.kind, status: made.status });
             await recordContent360Post({
-              adCampaignId: campaign.id, format: job.format, status: made.status, postUuid: made.postUuid, createdBy: ctx.user.id,
+              adCampaignId: campaign.id, format: job.kind, status: made.status, postUuid: made.postUuid, createdBy: ctx.user.id,
             });
           } catch (err) {
             forgetContent360Copy(connection, job.url);
             if (!(err instanceof Content360Error)) throw err;
-            const done = sent.length ? ` Already sent: ${sent.map((s) => CONTENT360_LABELS[s.format]).join(", ")}.` : "";
-            throw bad(`The ${CONTENT360_LABELS[job.format]} wasn't accepted: ${err.message}.${done}`);
+            const done = sent.length ? ` Already sent: ${sent.map((s) => CONTENT360_LABELS[s.kind]).join(", ")}.` : "";
+            throw bad(`The ${CONTENT360_LABELS[job.kind]} wasn't accepted: ${err.message}.${done}`);
           }
         }
         return { sent };

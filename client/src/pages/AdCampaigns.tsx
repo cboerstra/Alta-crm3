@@ -28,6 +28,8 @@ import { CampaignActions } from "@/components/CampaignActions";
 import { DEFAULT_PLATFORMS, normalizePlatforms } from "@shared/metaPlacements";
 import { AdMediaPicker } from "@/components/AdMediaPicker";
 import { editedCreative } from "@shared/adCreative";
+import { CampaignScriptInput, type LoadedScript } from "@/components/CampaignScriptInput";
+import { CTA_OPTIONS } from "@shared/campaignScript";
 import { campaignSection, canEditCampaign, type CampaignSection } from "@shared/adCampaignRules";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -47,7 +49,6 @@ const OBJECTIVES = [
   { value: "OUTCOME_SALES", label: "Sales — optimise for conversions" },
 ];
 
-const CTA_OPTIONS = ["LEARN_MORE", "SIGN_UP", "GET_QUOTE", "APPLY_NOW", "CONTACT_US", "GET_OFFER", "SUBSCRIBE"];
 
 const money = (n: number | null | undefined) =>
   n == null ? "—" : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -67,6 +68,7 @@ type DraftState = {
   headline: string;
   adDescription: string;
   imageUrl: string;
+  squareImageUrl: string;
   storyImageUrl: string;
   videoUrl: string;
   thumbnailUrl: string;
@@ -83,7 +85,7 @@ const EMPTY_DRAFT: DraftState = {
   dailyBudget: "35", lifetimeBudget: "", endDate: "",
   landingPageId: "", templateId: "", newPageTitle: "",
   sequenceId: "", primaryText: "", headline: "", adDescription: "",
-  imageUrl: "", storyImageUrl: "", videoUrl: "", thumbnailUrl: "", callToAction: "LEARN_MORE",
+  imageUrl: "", squareImageUrl: "", storyImageUrl: "", videoUrl: "", thumbnailUrl: "", callToAction: "LEARN_MORE",
   areas: DEFAULT_TARGET_AREAS,
   platforms: DEFAULT_PLATFORMS,
   includeAudienceIds: [], excludeAudienceIds: [],
@@ -119,6 +121,7 @@ function toDraftState(c: any): DraftState {
     headline: creative.headline ?? "",
     adDescription: creative.description ?? "",
     imageUrl: creative.imageUrl ?? "",
+    squareImageUrl: creative.squareImageUrl ?? "",
     storyImageUrl: creative.storyImageUrl ?? "",
     videoUrl: creative.videoUrl ?? "",
     thumbnailUrl: creative.thumbnailUrl ?? "",
@@ -297,9 +300,37 @@ export default function Campaigns() {
   const createPageFromTemplate = trpc.templates.createLandingPage.useMutation();
   const createAdCampaign = trpc.adCampaigns.create.useMutation();
   const updateAdCampaign = trpc.adCampaigns.update.useMutation();
+  const applyPageCopy = trpc.landingPages.applyCopy.useMutation();
+
+  const [script, setScript] = useState<LoadedScript | null>(null);
+  const [updatePage, setUpdatePage] = useState<boolean | null>(null);
+  const pageOwnerId = pageMode === "existing"
+    ? (pages ?? []).find((p) => String(p.id) === draft.landingPageId)?.campaignId ?? null
+    : null;
+  const otherCampaign = pageOwnerId && pageOwnerId !== editing?.id
+    ? (campaigns ?? []).find((c: any) => c.id === pageOwnerId)?.name ?? "another campaign"
+    : null;
+  // A page another campaign uses is only changed when asked to.
+  const pageWillChange = updatePage ?? !otherCampaign;
+
+  const applyScript = (loaded: LoadedScript) => {
+    const { pageId, pageSlug } = loaded;
+    const page = (pages ?? []).find((p) => p.id === pageId) ?? (pageId ? undefined : (pages ?? []).find((p) => p.slug === pageSlug));
+    const notes = [...loaded.notes];
+    if ((pageId || pageSlug) && !page) notes.push(`Landing page ${pageId ?? pageSlug} wasn't found. Choose one on the Landing page tab.`);
+    if (page && pageSlug && page.slug !== pageSlug) notes.push(`Destination page ${page.id} is /lp/${page.slug}, but the Destination URL ends in ${pageSlug}. Page ${page.id} is used.`);
+    setScript({ ...loaded, notes });
+    setUpdatePage(null);
+    setDraft((d) => ({ ...d, ...loaded.ad, ...(page && { landingPageId: String(page.id) }) }));
+    if (page) setPageMode("existing");
+  };
+
+  const saving = createAdCampaign.isPending || updateAdCampaign.isPending || createPageFromTemplate.isPending || applyPageCopy.isPending;
 
   const openEdit = (campaign: any) => {
     setEditing(campaign);
+    setScript(null);
+    setUpdatePage(null);
     setDraft(toDraftState(campaign));
     setAiNotes([]);
     setAiPrompt(null);
@@ -316,6 +347,8 @@ export default function Campaigns() {
 
   const resetForm = () => {
     setEditing(null);
+    setScript(null);
+    setUpdatePage(null);
     setDraft(EMPTY_DRAFT);
     setAiNotes([]);
     setAiPrompt(null);
@@ -361,6 +394,17 @@ export default function Campaigns() {
       return;
     }
 
+    /** After the campaign is saved, so a page problem never loses the campaign. */
+    const fillPage = async (id: number | null) => {
+      if (!script || !id || !pageWillChange || !Object.keys(script.page).length) return;
+      try {
+        const { changes } = await applyPageCopy.mutateAsync({ id, copy: script.page });
+        if (changes.length) toast.success("Landing page wording updated");
+      } catch (err: any) {
+        toast.error(`The campaign is saved, but the landing page wasn't changed: ${err?.message ?? "unknown error"}`);
+      }
+    };
+
     try {
       // Stamp out the landing page first so the campaign can be wired to it in
       // one step — a campaign without a destination cannot be published.
@@ -398,6 +442,7 @@ export default function Campaigns() {
           creative: editedCreative(editing.creative, draft),
         });
         toast.success("Campaign saved");
+        await fillPage(landingPageId);
         utils.adCampaigns.list.invalidate();
         utils.adCampaigns.getById.invalidate({ id: savedCampaignId });
         utils.marketing.landingPagePicker.invalidate();
@@ -423,6 +468,7 @@ export default function Campaigns() {
       });
 
       toast.success("Campaign created as a draft");
+      await fillPage(landingPageId);
       utils.adCampaigns.list.invalidate();
       utils.marketing.landingPagePicker.invalidate();
       setCreateOpen(false);
@@ -644,7 +690,7 @@ export default function Campaigns() {
 
       {/* ─── Create campaign dialog ─────────────────────────────────────── */}
       <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl lg:max-w-5xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit campaign" : "New campaign"}</DialogTitle>
             <DialogDescription>
@@ -662,6 +708,16 @@ export default function Campaigns() {
               </ul>
             </div>
           )}
+
+          <CampaignScriptInput
+            script={script}
+            onLoad={applyScript}
+            landingPageId={draft.landingPageId ? Number(draft.landingPageId) : null}
+            newPage={pageMode === "template"}
+            otherCampaign={otherCampaign}
+            updatePage={pageWillChange}
+            onUpdatePage={setUpdatePage}
+          />
 
           <Tabs defaultValue="basics">
             <TabsList className="w-full justify-start flex-wrap h-auto">
@@ -841,6 +897,7 @@ export default function Campaigns() {
               <AdMediaPicker
                 campaignId={editing?.id ?? null}
                 imageUrl={draft.imageUrl}
+                squareImageUrl={draft.squareImageUrl}
                 storyImageUrl={draft.storyImageUrl}
                 videoUrl={draft.videoUrl}
                 thumbnailUrl={draft.thumbnailUrl}
@@ -898,9 +955,9 @@ export default function Campaigns() {
             <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>Cancel</Button>
             <Button
               onClick={submit}
-              disabled={createAdCampaign.isPending || updateAdCampaign.isPending || createPageFromTemplate.isPending}
+              disabled={saving}
             >
-              {createAdCampaign.isPending || updateAdCampaign.isPending || createPageFromTemplate.isPending
+              {saving
                 ? <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Saving…</>
                 : editing ? "Save changes" : "Create campaign"}
             </Button>

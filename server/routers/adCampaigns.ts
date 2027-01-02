@@ -86,6 +86,7 @@ const creativeSchema = z.object({
   description: z.string().optional(),
   imageUrl: z.string().optional(),
   imageHash: z.string().optional(),
+  squareImageUrl: z.string().optional(),
   storyImageUrl: z.string().optional(),
   videoUrl: z.string().optional(),
   videoId: z.string().optional(),

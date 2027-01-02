@@ -249,7 +249,7 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
   const creativeInput = (campaign.creative ?? {}) as AdCreative;
   // Meta allows one format per ad. With pictures and a Reel, the pictures are
   // the campaign's ad (metaAdId) and the Reel is a second ad in the same ad set.
-  const hasPicture = !!(creativeInput.imageUrl || creativeInput.imageHash || creativeInput.storyImageUrl);
+  const hasPicture = !!(creativeInput.imageUrl || creativeInput.imageHash || creativeInput.squareImageUrl || creativeInput.storyImageUrl);
   const separateReel = hasPicture && !!creativeInput.videoUrl && !campaign.metaAdId;
   if (!creativeInput.primaryText) {
     throw new CampaignPublishError("creative", "Add ad copy (primary text) before publishing");
@@ -350,6 +350,7 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
         ? {
             imageUrl: absoluteMediaUrl(creativeInput.imageUrl, baseUrl),
             imageHash: creativeInput.imageHash,
+            squareImageUrl: absoluteMediaUrl(creativeInput.squareImageUrl, baseUrl),
             storyImageUrl: absoluteMediaUrl(creativeInput.storyImageUrl, baseUrl),
           }
         : await reelMedia();

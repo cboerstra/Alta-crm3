@@ -94,6 +94,52 @@ describe("an ad with a feed picture and a Stories picture", () => {
   });
 });
 
+describe("an ad with a square Facebook picture", () => {
+  const square = { squareImageUrl: "/uploads/square.jpg" };
+  const facebookFeed = { publisher_platforms: ["facebook"], facebook_positions: ["feed", "marketplace", "search", "right_hand_column"] };
+  /** Which picture each rule shows, in order. */
+  const rules = () => {
+    const feed = posts("/adcreatives")[0].body.asset_feed_spec;
+    return feed.asset_customization_rules.map((r: any) => [
+      feed.images.find((i: any) => i.adlabels[0].name === r.image_label.name).hash, r.customization_spec,
+    ]);
+  };
+
+  it("shows it in Facebook's feed, with the other pictures in their own places", async () => {
+    withMedia({ imageUrl: all.imageUrl, storyImageUrl: all.storyImageUrl, ...square });
+    await publishCampaign(12);
+    expect(rules()).toEqual([
+      ["hash:story.jpg", expect.objectContaining({ facebook_positions: ["story", "facebook_reels"] })],
+      ["hash:square.jpg", facebookFeed],
+      ["hash:feed.jpg", {}],
+    ]);
+  });
+  it("works with only the feed picture beside it", async () => {
+    withMedia({ imageUrl: all.imageUrl, ...square });
+    await publishCampaign(12);
+    expect(rules()).toEqual([["hash:square.jpg", facebookFeed], ["hash:feed.jpg", {}]]);
+  });
+  it("stands in for a missing feed picture", async () => {
+    withMedia({ storyImageUrl: all.storyImageUrl, ...square });
+    await publishCampaign(12);
+    expect(rules().map((r: any) => r[0])).toEqual(["hash:story.jpg", "hash:square.jpg"]);
+  });
+  it("is used everywhere when it is the only picture, with a Reel as the second ad", async () => {
+    withMedia({ ...square, videoUrl: all.videoUrl });
+    await publishCampaign(12);
+    expect(posts("/ads")).toHaveLength(2);
+    expect(posts("/adcreatives")[1].body.object_story_spec.link_data.image_hash).toBe("hash:square.jpg");
+  });
+  it("is left out of a campaign that doesn't run on Facebook", async () => {
+    store.campaign.targeting = { platforms: ["instagram"] };
+    withMedia({ imageUrl: all.imageUrl, ...square });
+    await publishCampaign(12);
+    const body = posts("/adcreatives")[0].body;
+    expect(body.asset_feed_spec).toBeUndefined();
+    expect(body.object_story_spec.link_data.image_hash).toBe("hash:feed.jpg");
+  });
+});
+
 describe("a campaign with pictures and a Reel", () => {
   it("publishes two ads in the same ad set", async () => {
     withMedia(all);
@@ -137,20 +183,21 @@ describe("a campaign with pictures and a Reel", () => {
   });
 });
 
-describe("saving the three ad formats", () => {
+describe("saving the ad formats", () => {
   const caller = adCampaignsRouter.createCaller({ user: { id: 1, role: "admin" }, req: { headers: {} }, res: {} } as any);
 
-  it("keeps the Stories picture, and builds the ads again from the new files", async () => {
+  it("keeps every picture, and builds the ads again from the new files", async () => {
     store.campaign.metaCreativeId = "old";
     store.campaign.creative = { reelCreativeId: "old", reelAdId: "old" };
-    await caller.update({ id: 12, creative: { primaryText: "Homes", ...all } });
-    expect(store.campaign.creative).toEqual({ primaryText: "Homes", ...all });
+    await caller.update({ id: 12, creative: { primaryText: "Homes", squareImageUrl: "/uploads/square.jpg", ...all } });
+    expect(store.campaign.creative).toEqual({ primaryText: "Homes", squareImageUrl: "/uploads/square.jpg", ...all });
     expect(store.campaign.metaCreativeId).toBeNull();
   });
 
-  const form = { primaryText: "", headline: "", adDescription: "", callToAction: "LEARN_MORE", imageUrl: "", storyImageUrl: "", videoUrl: "", thumbnailUrl: "" };
+  const form = { primaryText: "", headline: "", adDescription: "", callToAction: "LEARN_MORE", imageUrl: "", squareImageUrl: "", storyImageUrl: "", videoUrl: "", thumbnailUrl: "" };
   it("saves pictures and the Reel together", () => {
-    expect(editedCreative(null, { ...form, ...all })).toMatchObject(all);
+    const media = { ...all, squareImageUrl: "/uploads/square.jpg" };
+    expect(editedCreative(null, { ...form, ...media })).toMatchObject(media);
   });
   it("keeps Meta's copy of a file only while that file is unchanged", () => {
     const existing = { imageUrl: all.imageUrl, imageHash: "h", videoUrl: all.videoUrl, videoId: "v" };
