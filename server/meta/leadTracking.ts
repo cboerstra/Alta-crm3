@@ -64,6 +64,8 @@ export type TrackLeadInput = {
   attribution: NormalizedAttribution;
   /** Event id minted by the browser, reused so Meta de-duplicates the pair. */
   eventId?: string;
+  /** False leaves the lead out of the campaign's nurture sequence. */
+  enroll?: boolean;
 };
 
 export type TrackLeadResult = {
@@ -228,7 +230,7 @@ export async function trackCapturedLead(input: TrackLeadInput): Promise<TrackLea
 
   // ── 4. Nurture sequence ──────────────────────────────────────────────────
   try {
-    if (campaign?.sequenceId) {
+    if (campaign?.sequenceId && input.enroll !== false) {
       const enrolled = await enrollLead(campaign.sequenceId, leadId, { campaignId: campaign.id });
       if (enrolled.enrolled) result.enrolledSequenceId = campaign.sequenceId;
     }

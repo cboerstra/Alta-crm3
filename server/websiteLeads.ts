@@ -20,6 +20,7 @@
  *   loanType?:   string   — e.g. "DSCR", "FHA", "Conventional"
  *   pageSlug?:   string   — the landing page the form is on, for forms wired by Integrate Code
  *   successRedirect?: string — where the form sends the visitor next
+ *   attribution?: object — the visit's ad click details and event id, from a landing page
  * }
  *
  * Response:
@@ -34,6 +35,8 @@ import { Router } from "express";
 import { createLead, getLandingPageBySlug, logActivity, notifyAdminsBySms } from "./db";
 import { ensureLeadCode, resultsPageUrl, withLeadCode } from "./favorites";
 import { queuePageConfirmation } from "./landingConfirmation";
+import { clientIpFromRequest, normalizeAttribution } from "./meta/attribution";
+import { trackCapturedLead, type TrackedLandingPage } from "./meta/leadTracking";
 import { getPublicBaseUrl } from "./meta/publisher";
 import { isWebsiteOrigin, siteBaseUrl } from "./websites";
 import { notifyOwner } from "./_core/notification";
@@ -121,6 +124,7 @@ export function registerWebsiteLeadRoute(app: Router) {
         loanType,
         pageSlug,
         successRedirect,
+        attribution,
       } = req.body ?? {};
 
       // ── API Key validation ──────────────────────────────────────────────────
@@ -205,6 +209,22 @@ export function registerWebsiteLeadRoute(app: Router) {
       if (from) {
         await queuePageConfirmation(from.page, { id: leadId, firstName: firstName.trim(), lastName: lastName.trim() }, resultsUrl)
           .catch((err) => console.error("[WebsiteLead] Confirmation email failed:", err));
+      }
+
+      // ── Record the ad it came from and report the lead to Meta (non-blocking) ─
+      // Doesn't start the campaign's nurture sequence: these forms never have.
+      if (from) {
+        const visit = attribution && typeof attribution === "object" ? attribution : {};
+        trackCapturedLead({
+          leadId,
+          page: from.page as TrackedLandingPage,
+          attribution: normalizeAttribution(visit, {
+            ip: clientIpFromRequest(req),
+            userAgent: req.headers["user-agent"] ?? null,
+          }),
+          eventId: typeof visit.eventId === "string" ? visit.eventId.slice(0, 128) : undefined,
+          enroll: false,
+        }).catch((err) => console.error("[WebsiteLead] Attribution tracking failed:", err));
       }
 
       // ── 10DLC: send opt-in confirmation SMS if consent given ────────────────

@@ -227,6 +227,9 @@
     // On a CRM landing page, say which one so the lead is filed under it.
     var page = /^\/lp\/([^\/]+)/.exec(window.location.pathname);
     if (page) payload.pageSlug = page[1];
+    // Set by CRM landing pages: the ad this visit came from, and a way to report the sign-up.
+    var tracking = window.AltaTracking;
+    if (tracking) payload.attribution = tracking.attribution();
 
     renderStatus(form, "", null);
     setSubmitting(form, true);
@@ -244,6 +247,7 @@
       .then(function (result) {
         setSubmitting(form, false);
         if (result.ok && result.data && result.data.success) {
+          if (tracking) tracking.converted();
           showSuccess(form, result.data.redirectUrl);
         } else {
           var msg =
