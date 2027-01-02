@@ -67,7 +67,7 @@ export function CampaignScriptInput({ script, onLoad, landingPageId, newPage, ot
 
       {pasting && (
         <div className="space-y-2">
-          <Textarea aria-label="Campaign script text" rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)}
+          <Textarea aria-label="Campaign script text" rows={6} className="max-h-60" value={pasted} onChange={(e) => setPasted(e.target.value)}
             placeholder="Paste the whole campaign text file here" />
           <Button type="button" size="sm" disabled={!pasted.trim()} onClick={() => load(pasted, "the pasted text")}>Use this text</Button>
         </div>
