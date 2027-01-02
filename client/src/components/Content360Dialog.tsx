@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import type { AdCreative } from "@shared/adCreative";
 import {
-  accountTakes, CONTENT360_FORMATS, CONTENT360_LABELS, CONTENT360_MEDIA, type Content360Format,
+  accountTakes, CONTENT360_FORMATS, CONTENT360_LABELS, content360Media, type Content360Format, type Content360Kind,
 } from "@shared/content360";
 
 const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -50,7 +50,7 @@ export function Content360Button({ campaignId, creative }: { campaignId: number;
 function PublishForm({ campaignId, creative, onDone }: { campaignId: number; creative: AdCreative; onDone: () => void }) {
   const utils = trpc.useUtils();
   const status = trpc.content360.status.useQuery({ campaignId }, { retry: false, refetchOnWindowFocus: false });
-  const available = CONTENT360_FORMATS.filter((f) => creative[CONTENT360_MEDIA[f]]);
+  const available = CONTENT360_FORMATS.filter((f) => content360Media(creative, f));
   const [formats, setFormats] = useState<Content360Format[]>(available);
   const [accountIds, setAccountIds] = useState<number[]>([]);
   const [text, setText] = useState<string | null>(null);
@@ -58,7 +58,7 @@ function PublishForm({ campaignId, creative, onDone }: { campaignId: number; cre
 
   const publish = trpc.content360.publish.useMutation({
     onSuccess: ({ sent }) => {
-      toast.success(`Content 360: ${sent.map((s) => `${CONTENT360_LABELS[s.format]} ${statusText(s.status)}`).join(", ")}`);
+      toast.success(`Content 360: ${sent.map((s) => `${CONTENT360_LABELS[s.kind]} ${statusText(s.status)}`).join(", ")}`);
       onDone();
     },
     onError: (e) => toast.error(e.message, { duration: 12_000 }),
@@ -99,7 +99,8 @@ function PublishForm({ campaignId, creative, onDone }: { campaignId: number; cre
           <div key={f} className="flex items-center gap-2">
             <Checkbox id={`c360-${f}`} disabled={!available.includes(f)} checked={formats.includes(f)} onCheckedChange={() => setFormats(toggled(formats, f))} />
             <Label htmlFor={`c360-${f}`} className="font-normal">
-              {upperFirst(CONTENT360_LABELS[f])}{!available.includes(f) && <span className="text-muted-foreground"> (not added to this campaign)</span>}
+              {upperFirst(CONTENT360_LABELS[f])}{f === "post" && creative.squareImageUrl && <span className="text-muted-foreground"> (the square one on Facebook)</span>}
+              {!available.includes(f) && <span className="text-muted-foreground"> (not added to this campaign)</span>}
             </Label>
           </div>
         ))}
@@ -133,7 +134,7 @@ function PublishForm({ campaignId, creative, onDone }: { campaignId: number; cre
           <ul className="mt-1 space-y-0.5 text-muted-foreground">
             {posts.map((p) => (
               <li key={p.id}>
-                {new Date(p.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: {CONTENT360_LABELS[p.format as Content360Format] ?? p.format}, {statusText(p.status)}
+                {new Date(p.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: {CONTENT360_LABELS[p.format as Content360Kind] ?? p.format}, {statusText(p.status)}
               </li>
             ))}
           </ul>

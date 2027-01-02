@@ -6,6 +6,8 @@ export type AdCreative = {
   /** Feed picture, 4:5 (1080×1350). */
   imageUrl?: string;
   imageHash?: string;
+  /** Facebook feed picture, 1:1 (1080×1080). The feed picture is used there when absent. */
+  squareImageUrl?: string;
   /** Full-screen picture for Stories, 9:16 (1080×1920). */
   storyImageUrl?: string;
   /** The Reel, a vertical MP4 or MOV. */
@@ -24,6 +26,7 @@ export type AdCreativeForm = {
   headline: string;
   adDescription: string;
   imageUrl: string;
+  squareImageUrl: string;
   storyImageUrl: string;
   videoUrl: string;
   thumbnailUrl: string;
@@ -40,6 +43,7 @@ export function editedCreative(existing: AdCreative | null | undefined, form: Ad
     headline: form.headline || undefined,
     description: form.adDescription || undefined,
     imageUrl: form.imageUrl || undefined,
+    squareImageUrl: form.squareImageUrl || undefined,
     storyImageUrl: form.storyImageUrl || undefined,
     videoUrl: form.videoUrl || undefined,
     thumbnailUrl: form.thumbnailUrl || undefined,

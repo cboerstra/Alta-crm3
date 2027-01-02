@@ -490,7 +490,7 @@ export default function CampaignDetail() {
                   <p className="text-xs text-muted-foreground">{creative.description}</p>
                 )}
                 <div className="flex flex-wrap gap-4 pt-1">
-                  {([["Feed picture", creative.imageUrl], ["Stories picture", creative.storyImageUrl]] as const).map(([label, url]) => url && (
+                  {([["Facebook square picture", creative.squareImageUrl], ["Feed picture", creative.imageUrl], ["Stories picture", creative.storyImageUrl]] as const).map(([label, url]) => url && (
                     <figure key={label}>
                       <img src={url} alt={label} className="h-56 rounded-md border object-contain" />
                       <figcaption className="mt-1 text-xs text-muted-foreground">{label}</figcaption>
@@ -506,7 +506,7 @@ export default function CampaignDetail() {
                     </figure>
                   )}
                 </div>
-                {creative.videoUrl && (creative.imageUrl || creative.storyImageUrl) && (
+                {creative.videoUrl && (creative.squareImageUrl || creative.imageUrl || creative.storyImageUrl) && (
                   <p className="text-xs text-muted-foreground">On Meta the Reel runs as a second ad, on the same budget as the pictures.</p>
                 )}
               </CardContent>

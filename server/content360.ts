@@ -1,7 +1,7 @@
 // Posts a campaign's pictures and Reel to social accounts through Content 360
 // (app.content360.io), which runs on Mixpost: docs.mixpost.app/api.
 
-import { CONTENT360_LABELS, type Content360Format } from "@shared/content360";
+import { CONTENT360_LABELS, type Content360Format, type Content360Kind } from "@shared/content360";
 import type { Content360Connection } from "./content360Store";
 
 const API = "https://app.content360.io/os/api";
@@ -59,9 +59,9 @@ export const clearContent360MediaCache = () => copies.clear();
 export const forgetContent360Copy = (c: Content360Connection, url: string) => { copies.delete(copyKey(c, url)); };
 
 /** Copies a public file into Content 360's library. Large ones are copied in the background there. */
-export async function copyToContent360(c: Content360Connection, url: string, format: Content360Format): Promise<number> {
+export async function copyToContent360(c: Content360Connection, url: string, kind: Content360Kind): Promise<number> {
   const key = copyKey(c, url);
-  const label = CONTENT360_LABELS[format];
+  const label = CONTENT360_LABELS[kind];
   const failed = () => {
     copies.delete(key);
     return new Content360Error(`Content 360 couldn't copy the ${label} from the CRM. Nothing was posted`);

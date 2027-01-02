@@ -9,6 +9,9 @@ import { storagePut } from "../storage";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import { LANDING_PURPOSES } from "@shared/homeSearch";
+import { PAGE_LINES, type PageCopy } from "@shared/campaignScript";
+import { planPageCopy } from "@shared/pageCopy";
+import { readUploadedHtml, saveUploadedHtml } from "../uploadedHtml";
 import { basePageSlugTaken, getSearchHomes, getStaffBasePage } from "../propertyPages";
 
 type SearchFields = { purpose?: string | null; pageType?: string | null; basePageId?: number | null };
@@ -22,6 +25,23 @@ async function assertSearchPage(page: SearchFields) {
   if (!page.basePageId || !(await getStaffBasePage(page.basePageId))) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Choose which base page's homes to show" });
   }
+}
+
+const copyLine = z.string().max(2000).optional();
+const pageCopyInput = z.object({
+  id: z.number(),
+  copy: z.object({
+    priceWording: z.string().max(80).optional(),
+    ...(Object.fromEntries(Object.keys(PAGE_LINES).map((line) => [line, copyLine])) as Record<keyof typeof PAGE_LINES, typeof copyLine>),
+  }),
+});
+
+/** What a campaign text file's wording would change on a page. */
+async function planCopyFor(id: number, copy: PageCopy) {
+  const page = await getLandingPageById(id);
+  if (!page) throw new TRPCError({ code: "NOT_FOUND", message: "Landing page not found" });
+  const html = await readUploadedHtml(page.backgroundHtmlUrl);
+  return { html, plan: planPageCopy({ html, fields: page }, copy) };
 }
 
 async function getLandingPageSessions(webinarId: number) {
@@ -169,6 +189,21 @@ export const landingPagesRouter = router({
       await updateLandingPage(id, data as any);
       return { success: true };
     }),
+
+  /** The lines a campaign text file would change on this page. Changes nothing. */
+  previewCopy: protectedProcedure.input(pageCopyInput).query(async ({ input }) => {
+    const { plan } = await planCopyFor(input.id, input.copy);
+    return { changes: plan.changes, missing: plan.missing };
+  }),
+
+  /** Puts a campaign text file's wording on this page. An uploaded file is saved as a new one, and the old one is kept. */
+  applyCopy: protectedProcedure.input(pageCopyInput).mutation(async ({ input }) => {
+    const { html, plan } = await planCopyFor(input.id, input.copy);
+    const data: Parameters<typeof updateLandingPage>[1] = { ...plan.fields };
+    if (plan.html !== null && plan.html !== html) data.backgroundHtmlUrl = await saveUploadedHtml(plan.html);
+    if (Object.keys(data).length) await updateLandingPage(input.id, data);
+    return { changes: plan.changes, missing: plan.missing };
+  }),
 
   delete: protectedProcedure
     .input(z.object({ id: z.number() }))

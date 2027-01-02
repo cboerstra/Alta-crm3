@@ -7,7 +7,7 @@ import { trpc } from "@/lib/trpc";
 import { MediaLibraryPicker } from "@/components/MediaLibraryPicker";
 import { toast } from "sonner";
 
-type Media = { imageUrl: string; storyImageUrl: string; videoUrl: string; thumbnailUrl: string };
+type Media = { squareImageUrl: string; imageUrl: string; storyImageUrl: string; videoUrl: string; thumbnailUrl: string };
 type Field = keyof Media;
 
 type Props = Media & {
@@ -40,13 +40,14 @@ function uploadWithProgress(endpoint: string, file: File, onProgress: (pct: numb
   });
 }
 
-const SPOTS: { field: Field; title: string; size: string; where: string; shape: string; maxRatio: number }[] = [
-  { field: "imageUrl", title: "Feed picture", size: "1080 × 1350", where: "Facebook and Instagram feeds", shape: "aspect-[4/5]", maxRatio: 2 },
-  { field: "storyImageUrl", title: "Instagram / Stories picture", size: "1080 × 1920", where: "Full screen in Stories and Reels", shape: "aspect-[9/16]", maxRatio: 0.7 },
-  { field: "videoUrl", title: "Reel", size: "1080 × 1920 MP4 or MOV", where: "Facebook and Instagram Reels, Stories and feeds", shape: "aspect-[9/16]", maxRatio: 0.7 },
+const SPOTS: { field: Field; title: string; size: string; where: string; shape: string; ratio: [min: number, max: number] }[] = [
+  { field: "squareImageUrl", title: "Facebook square picture", size: "1080 × 1080", where: "Facebook feed, Marketplace and search", shape: "aspect-square", ratio: [0.95, 1.05] },
+  { field: "imageUrl", title: "Feed picture", size: "1080 × 1350", where: "Instagram feed, and Facebook if there's no square one", shape: "aspect-[4/5]", ratio: [0.75, 2] },
+  { field: "storyImageUrl", title: "Instagram / Stories picture", size: "1080 × 1920", where: "Full screen in Stories and Reels", shape: "aspect-[9/16]", ratio: [0, 0.7] },
+  { field: "videoUrl", title: "Reel", size: "1080 × 1920 MP4 or MOV", where: "Facebook and Instagram Reels, Stories and feeds", shape: "aspect-[9/16]", ratio: [0, 0.7] },
 ];
 
-/** The campaign's feed picture, Stories picture and Reel, each in its own spot. */
+/** The campaign's pictures for each place, and its Reel, each in its own spot. */
 export function AdMediaPicker({ onChange, campaignId, ...media }: Props) {
   const fileInputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
   const [progress, setProgress] = useState<Partial<Record<Field, number>>>({});
@@ -106,15 +107,16 @@ export function AdMediaPicker({ onChange, campaignId, ...media }: Props) {
   );
 
   const noteShape = (spot: (typeof SPOTS)[number], width: number, height: number, seconds?: number) => {
-    const warn = width / height > spot.maxRatio;
+    const ratio = width / height;
+    const warn = ratio < spot.ratio[0] || ratio > spot.ratio[1];
     const text = `${width} × ${height}${seconds ? `, ${Math.round(seconds)} s` : ""}` +
-      (warn ? `. Too wide for this spot; use ${spot.size.replace(" MP4 or MOV", "")}.` : "");
+      (warn ? `. Wrong shape for this spot; use ${spot.size.replace(" MP4 or MOV", "")}.` : "");
     setShapes((s) => ({ ...s, [spot.field]: { url: media[spot.field], text, warn } }));
   };
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {SPOTS.map((spot) => {
           const url = media[spot.field];
           const shape = shapes[spot.field]?.url === url ? shapes[spot.field] : undefined;
