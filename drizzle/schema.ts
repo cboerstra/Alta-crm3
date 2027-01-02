@@ -1198,6 +1198,27 @@ export const mapsSettings = mysqlTable("maps_settings", {
   streetViewKey: varchar("streetViewKey", { length: 128 }).notNull(),
 });
 
+/** One row (id 1). The access token is encrypted and never sent to the browser. */
+export const content360Settings = mysqlTable("content360_settings", {
+  id: int("id").primaryKey(),
+  workspaceId: varchar("workspaceId", { length: 64 }).notNull(),
+  accessToken: text("accessToken").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+/** Posts a campaign has sent to Content 360. */
+export const content360Posts = mysqlTable("content360_posts", {
+  id: int("id").autoincrement().primaryKey(),
+  adCampaignId: int("adCampaignId").notNull(),
+  format: varchar("format", { length: 16 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull(),
+  postUuid: varchar("postUuid", { length: 64 }),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type InsertContent360Post = typeof content360Posts.$inferInsert;
+
 /** Homes a lead hearted on a results page. Un-hearting sets removedAt, so hearting again doesn't alert twice. */
 export const leadFavorites = mysqlTable("lead_favorites", {
   id: int("id").autoincrement().primaryKey(),

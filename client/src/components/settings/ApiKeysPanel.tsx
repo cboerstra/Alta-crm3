@@ -263,7 +263,7 @@ export default function ApiKeysPanel() {
             file uploads use a multipart form field named <code>file</code>.
           </p>
           <ul className="text-xs text-muted-foreground list-disc pl-5 space-y-0.5">
-            <li><b>Create ads:</b> <code>POST /files</code> (image, MP4/MOV Reel, HTML or PDF; add <code>campaignId</code> to file it in the campaign's folder). Returns the <code>url</code> to use as <code>creative.imageUrl</code>, <code>videoUrl</code> or <code>thumbnailUrl</code>.</li>
+            <li><b>Create ads:</b> <code>POST /files</code> (image, MP4/MOV Reel, HTML or PDF; add <code>campaignId</code> to file it in the campaign's folder). Returns the <code>url</code> to use as <code>creative.imageUrl</code> (feed, 4:5), <code>storyImageUrl</code> (Stories, 9:16), <code>videoUrl</code> (Reel) or <code>thumbnailUrl</code>.</li>
             <li><b>Landing pages:</b> <code>GET/POST /landing-pages</code>, <code>GET /landing-pages/ID</code>, <code>GET /websites</code>. To edit one, <code>PATCH /landing-pages/ID</code> with only what changes, such as <code>{'{"headline":"New headline"}'}</code>.</li>
             <li><b>Campaigns:</b> <code>GET/POST /campaigns</code>, <code>GET/PATCH /campaigns/ID</code>, <code>GET /audiences</code>, <code>GET /sequences</code>.</li>
             <li><b>Meta:</b> <code>POST /campaigns/ID/publish</code> (arrives paused), <code>POST /campaigns/ID/start</code> (waits for your approval), <code>/pause</code>, <code>/stop</code>.</li>

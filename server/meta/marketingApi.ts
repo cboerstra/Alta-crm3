@@ -56,6 +56,8 @@ export type MetaCreative = {
   description?: string;
   imageUrl?: string;
   imageHash?: string;
+  /** Full-screen 9:16 picture, shown in Stories and Reels in place of the feed picture. */
+  storyImageUrl?: string;
   /** Video ad (Reels, Stories, Feed): a public MP4/MOV address, or the id once uploaded to Meta. */
   videoUrl?: string;
   videoId?: string;
@@ -349,9 +351,48 @@ export function buildVideoStorySpec(
   return spec;
 }
 
+/**
+ * The asset_feed_spec for one picture ad with two shapes: the tall picture in
+ * Stories and Reels, the feed picture everywhere else. Meta allows one format
+ * per ad, so a Reel can't be part of it and gets an ad of its own.
+ */
+export function buildPlacementImageSpec(
+  creative: MetaCreative,
+  hashes: { feed: string; story: string },
+  platforms?: readonly string[] | null,
+): Record<string, unknown> {
+  const on = normalizePlatforms(platforms);
+  const tall: Record<string, unknown> = { publisher_platforms: on.filter((p) => p in TALL_POSITIONS) };
+  for (const p of on) Object.assign(tall, TALL_POSITIONS[p]);
+  return {
+    ad_formats: ["SINGLE_IMAGE"],
+    optimization_type: "PLACEMENT",
+    images: [
+      { hash: hashes.feed, adlabels: [{ name: "feed" }] },
+      { hash: hashes.story, adlabels: [{ name: "story" }] },
+    ],
+    bodies: [{ text: creative.primaryText }],
+    ...(creative.headline ? { titles: [{ text: creative.headline }] } : {}),
+    ...(creative.description ? { descriptions: [{ text: creative.description }] } : {}),
+    link_urls: [{ website_url: creative.destinationUrl }],
+    call_to_action_types: [creative.callToAction ?? "LEARN_MORE"],
+    asset_customization_rules: [
+      { customization_spec: tall, image_label: { name: "story" } },
+      { customization_spec: {}, image_label: { name: "feed" } },
+    ],
+  };
+}
+
+/** Where each platform shows a full-screen 9:16 picture. */
+const TALL_POSITIONS: Record<string, Record<string, string[]>> = {
+  facebook: { facebook_positions: ["story", "facebook_reels"] },
+  instagram: { instagram_positions: ["story", "reels"] },
+  messenger: { messenger_positions: ["story"] },
+};
+
 export async function createMetaAdCreative(
   creds: MetaCredentials,
-  input: { name: string; creative: MetaCreative }
+  input: { name: string; creative: MetaCreative; platforms?: readonly string[] | null }
 ): Promise<{ id: string }> {
   if (!creds.pageId) {
     throw new Error("A Facebook Page must be connected before an ad creative can be created");
@@ -391,6 +432,26 @@ export async function createMetaAdCreative(
       throw new Error(`Image upload: ${err instanceof Error ? err.message : String(err)}`);
     });
   }
+  const storyHash = input.creative.storyImageUrl
+    ? await uploadAdImage(creds, input.creative.storyImageUrl).catch((err) => {
+        throw new Error(`Stories image upload: ${err instanceof Error ? err.message : String(err)}`);
+      })
+    : undefined;
+  if (imageHash && storyHash) {
+    const assetFeedSpec = buildPlacementImageSpec(input.creative, { feed: imageHash, story: storyHash }, input.platforms);
+    return withoutInstagramOnPermissionError(creds, (instagramUserId) => graphRequest<{ id: string }>({
+      path: `${normalizeAdAccountId(creds.adAccountId)}/adcreatives`,
+      method: "POST",
+      accessToken: creds.accessToken,
+      apiVersion: creds.apiVersion,
+      body: {
+        name: input.name,
+        object_story_spec: { page_id: creds.pageId, ...(instagramUserId ? { instagram_user_id: instagramUserId } : {}) },
+        asset_feed_spec: assetFeedSpec,
+      },
+    }));
+  }
+  imageHash ??= storyHash;
 
   const linkData: Record<string, unknown> = {
     link: input.creative.destinationUrl,

@@ -35,6 +35,7 @@ import { marketingRouter } from "./routers/marketing";
 import { payrollRouter } from "./routers/payroll";
 import { agentContactsRouter } from "./routers/agentContacts";
 import { bulkEmailRouter } from "./routers/bulkEmail";
+import { content360Router } from "./routers/content360";
 import { aiRouter } from "./routers/ai";
 import { audiencesRouter } from "./routers/audiences";
 import { websitesRouter } from "./routers/websites";
@@ -251,6 +252,7 @@ export const appRouter = router({
   payroll: payrollRouter,
   agentContacts: agentContactsRouter,
   bulkEmail: bulkEmailRouter,
+  content360: content360Router,
   ai: aiRouter,
   audiences: audiencesRouter,
   websites: websitesRouter,

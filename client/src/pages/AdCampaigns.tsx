@@ -26,7 +26,8 @@ import { TargetAreaPicker } from "@/components/TargetAreaPicker";
 import { PlatformPicker } from "@/components/PlatformPicker";
 import { CampaignActions } from "@/components/CampaignActions";
 import { DEFAULT_PLATFORMS, normalizePlatforms } from "@shared/metaPlacements";
-import { AdMediaPicker, type AdMediaType } from "@/components/AdMediaPicker";
+import { AdMediaPicker } from "@/components/AdMediaPicker";
+import { editedCreative } from "@shared/adCreative";
 import { campaignSection, canEditCampaign, type CampaignSection } from "@shared/adCampaignRules";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -66,7 +67,7 @@ type DraftState = {
   headline: string;
   adDescription: string;
   imageUrl: string;
-  mediaType: AdMediaType;
+  storyImageUrl: string;
   videoUrl: string;
   thumbnailUrl: string;
   callToAction: string;
@@ -82,7 +83,7 @@ const EMPTY_DRAFT: DraftState = {
   dailyBudget: "35", lifetimeBudget: "", endDate: "",
   landingPageId: "", templateId: "", newPageTitle: "",
   sequenceId: "", primaryText: "", headline: "", adDescription: "",
-  imageUrl: "", mediaType: "image", videoUrl: "", thumbnailUrl: "", callToAction: "LEARN_MORE",
+  imageUrl: "", storyImageUrl: "", videoUrl: "", thumbnailUrl: "", callToAction: "LEARN_MORE",
   areas: DEFAULT_TARGET_AREAS,
   platforms: DEFAULT_PLATFORMS,
   includeAudienceIds: [], excludeAudienceIds: [],
@@ -118,7 +119,7 @@ function toDraftState(c: any): DraftState {
     headline: creative.headline ?? "",
     adDescription: creative.description ?? "",
     imageUrl: creative.imageUrl ?? "",
-    mediaType: creative.videoUrl ? "video" : "image",
+    storyImageUrl: creative.storyImageUrl ?? "",
     videoUrl: creative.videoUrl ?? "",
     thumbnailUrl: creative.thumbnailUrl ?? "",
     callToAction: creative.callToAction ?? "LEARN_MORE",
@@ -146,27 +147,6 @@ function editedTargeting(existing: any, draft: Pick<DraftState, "areas" | "platf
   if (draft.includeAudienceIds.length) next.includeAudienceIds = draft.includeAudienceIds;
   if (draft.excludeAudienceIds.length) next.excludeAudienceIds = draft.excludeAudienceIds;
   return next;
-}
-
-/**
- * The creative to save. Keeps what's already uploaded to Meta (image hash,
- * video id) unless that image or video was changed. An ad is an image or a
- * video, never both.
- */
-function editedCreative(existing: any, draft: DraftState) {
-  const video = draft.mediaType === "video";
-  const text = {
-    primaryText: draft.primaryText || undefined,
-    headline: draft.headline || undefined,
-    description: draft.adDescription || undefined,
-    imageUrl: !video ? draft.imageUrl || undefined : undefined,
-    videoUrl: video ? draft.videoUrl || undefined : undefined,
-    thumbnailUrl: video ? draft.thumbnailUrl || undefined : undefined,
-  };
-  if (!Object.values(text).some(Boolean) && !existing?.imageHash && !existing?.videoId) return null;
-  const imageHash = !video && (existing?.imageUrl ?? "") === draft.imageUrl ? existing?.imageHash : undefined;
-  const videoId = video && (existing?.videoUrl ?? "") === draft.videoUrl ? existing?.videoId : undefined;
-  return { ...text, imageHash, videoId, callToAction: draft.callToAction };
 }
 
 /** Banner explaining what still has to be connected before ads can run. */
@@ -437,7 +417,7 @@ export default function Campaigns() {
         lifetimeBudget: lifetime,
         endDate: draft.endDate ? new Date(draft.endDate) : null,
         targeting: editedTargeting(null, draft) as any,
-        creative: draft.primaryText ? editedCreative(null, draft) : null,
+        creative: editedCreative(null, draft),
         aiGenerated: !!aiPrompt,
         aiPrompt: aiPrompt ?? undefined,
       });
@@ -664,7 +644,7 @@ export default function Campaigns() {
 
       {/* ─── Create campaign dialog ─────────────────────────────────────── */}
       <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit campaign" : "New campaign"}</DialogTitle>
             <DialogDescription>
@@ -860,11 +840,11 @@ export default function Campaigns() {
               </div>
               <AdMediaPicker
                 campaignId={editing?.id ?? null}
-                mediaType={draft.mediaType}
                 imageUrl={draft.imageUrl}
+                storyImageUrl={draft.storyImageUrl}
                 videoUrl={draft.videoUrl}
                 thumbnailUrl={draft.thumbnailUrl}
-                onChange={(m) => setDraft({ ...draft, ...m })}
+                onChange={(m) => setDraft((d) => ({ ...d, ...m }))}
               />
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
