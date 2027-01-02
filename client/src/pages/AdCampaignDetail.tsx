@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { CampaignActions } from "@/components/CampaignActions";
+import { Content360Button } from "@/components/Content360Dialog";
+import type { AdCreative } from "@shared/adCreative";
 import { trpc } from "@/lib/trpc";
 import { useParams, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -139,6 +141,7 @@ export default function CampaignDetail() {
     leads: Number(m.reportedLeads ?? 0),
   }));
 
+  const creative = (campaign.creative ?? {}) as AdCreative;
   // Published means the ad exists on Meta. A publish that stopped partway has a
   // Meta campaign but no ad yet: it needs finishing, not starting.
   const isPublished = !!campaign.metaAdId;
@@ -259,6 +262,7 @@ export default function CampaignDetail() {
               {isLive ? "Pause delivery" : "Start delivery"}
             </Button>
           )}
+          <Content360Button campaignId={campaignId} creative={creative} />
         </div>
       </div>
 
@@ -461,6 +465,7 @@ export default function CampaignDetail() {
                       ["Ad set", campaign.metaAdSetId],
                       ["Creative", campaign.metaCreativeId],
                       ["Ad", campaign.metaAdId],
+                      ...(creative.reelAdId ? [["Reel ad", creative.reelAdId]] : []),
                     ].map(([label, value]) => (
                       <div key={label as string}>
                         <p className="text-muted-foreground">{label}</p>
@@ -477,30 +482,33 @@ export default function CampaignDetail() {
             <Card>
               <CardContent className="p-4 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ad copy</p>
-                <p className="text-sm whitespace-pre-wrap">{(campaign.creative as any).primaryText}</p>
-                {(campaign.creative as any).headline && (
-                  <p className="text-sm font-semibold">{(campaign.creative as any).headline}</p>
+                <p className="text-sm whitespace-pre-wrap">{creative.primaryText}</p>
+                {creative.headline && (
+                  <p className="text-sm font-semibold">{creative.headline}</p>
                 )}
-                {(campaign.creative as any).description && (
-                  <p className="text-xs text-muted-foreground">{(campaign.creative as any).description}</p>
+                {creative.description && (
+                  <p className="text-xs text-muted-foreground">{creative.description}</p>
                 )}
-                {(campaign.creative as any).videoUrl ? (
-                  <div className="pt-1">
-                    <video
-                      src={(campaign.creative as any).videoUrl}
-                      poster={(campaign.creative as any).thumbnailUrl || undefined}
-                      controls
-                      playsInline
-                      className="w-40 aspect-[9/16] rounded-md border bg-black object-contain"
-                    />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Video ad: runs in Facebook and Instagram Reels, Stories and Feed.
-                      {(campaign.creative as any).videoId ? " Uploaded to Meta." : ""}
-                    </p>
-                  </div>
-                ) : (campaign.creative as any).imageUrl ? (
-                  <img src={(campaign.creative as any).imageUrl} alt="Ad image" className="mt-1 max-h-48 rounded-md border object-contain" />
-                ) : null}
+                <div className="flex flex-wrap gap-4 pt-1">
+                  {([["Feed picture", creative.imageUrl], ["Stories picture", creative.storyImageUrl]] as const).map(([label, url]) => url && (
+                    <figure key={label}>
+                      <img src={url} alt={label} className="h-56 rounded-md border object-contain" />
+                      <figcaption className="mt-1 text-xs text-muted-foreground">{label}</figcaption>
+                    </figure>
+                  ))}
+                  {creative.videoUrl && (
+                    <figure>
+                      <video src={creative.videoUrl} poster={creative.thumbnailUrl || undefined} controls playsInline
+                        className="h-56 aspect-[9/16] rounded-md border bg-black object-contain" />
+                      <figcaption className="mt-1 text-xs text-muted-foreground">
+                        Reel{creative.videoId ? " (uploaded to Meta)" : ""}
+                      </figcaption>
+                    </figure>
+                  )}
+                </div>
+                {creative.videoUrl && (creative.imageUrl || creative.storyImageUrl) && (
+                  <p className="text-xs text-muted-foreground">On Meta the Reel runs as a second ad, on the same budget as the pictures.</p>
+                )}
               </CardContent>
             </Card>
           )}

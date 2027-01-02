@@ -86,6 +86,7 @@ const creativeSchema = z.object({
   description: z.string().optional(),
   imageUrl: z.string().optional(),
   imageHash: z.string().optional(),
+  storyImageUrl: z.string().optional(),
   videoUrl: z.string().optional(),
   videoId: z.string().optional(),
   thumbnailUrl: z.string().optional(),
@@ -301,7 +302,11 @@ export const adCampaignsRouter = router({
       if (dailyBudget !== undefined) data.dailyBudget = dailyBudget != null ? String(dailyBudget) : null;
       if (lifetimeBudget !== undefined) data.lifetimeBudget = lifetimeBudget != null ? String(lifetimeBudget) : null;
       if (targeting !== undefined) data.targeting = targeting;
-      if (creative !== undefined) data.creative = creative;
+      if (creative !== undefined) {
+        data.creative = creative;
+        // A publish that stopped partway may have built an ad from the old files; build it again from these.
+        data.metaCreativeId = null;
+      }
 
       await updateAdCampaign(id, data as any);
 

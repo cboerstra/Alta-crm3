@@ -16,10 +16,12 @@ import {
   Upload, Image, Trash2, Edit, ImageIcon, FileImage,
   LayoutGrid, Tag, Loader2, X, MessageSquare, Phone, Eye, EyeOff, Send, Mail, Plus, ChevronDown, ChevronRight,
   Megaphone, ShieldCheck, Sparkles, KeyRound,
+  Share2,
 } from "lucide-react";
 import SecurityPanel from "@/components/settings/SecurityPanel";
 import { toast } from "sonner";
 import MetaSettingsPanel from "@/components/settings/MetaSettingsPanel";
+import Content360Panel from "@/components/settings/Content360Panel";
 import BulkEmailPanel from "@/components/settings/BulkEmailPanel";
 import AiSettingsPanel from "@/components/settings/AiSettingsPanel";
 import MediaLibraryPanel from "@/components/settings/MediaLibraryPanel";
@@ -292,6 +294,7 @@ export default function SettingsPage() {
           </TabsTrigger>
           <TabsTrigger value="sms-templates" className="gap-1"><MessageSquare className="h-3.5 w-3.5" /> SMS &amp; Email Templates</TabsTrigger>
           <TabsTrigger value="meta-ads" className="gap-1"><Megaphone className="h-3.5 w-3.5" /> Meta Ads</TabsTrigger>
+          <TabsTrigger value="content360" className="gap-1"><Share2 className="h-3.5 w-3.5" /> Content 360</TabsTrigger>
           <TabsTrigger value="ai" className="gap-1"><Sparkles className="h-3.5 w-3.5" /> AI</TabsTrigger>
           <TabsTrigger value="api-keys" className="gap-1"><KeyRound className="h-3.5 w-3.5" /> API Keys</TabsTrigger>
           <TabsTrigger value="security" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Security</TabsTrigger>
@@ -306,6 +309,11 @@ export default function SettingsPage() {
         {/* ─── Meta Ads Tab ─── */}
         <TabsContent value="meta-ads">
           <MetaSettingsPanel />
+        </TabsContent>
+
+        {/* ─── Content 360 Tab ─── */}
+        <TabsContent value="content360">
+          <Content360Panel />
         </TabsContent>
 
         {/* ─── Media Library Tab ─── */}

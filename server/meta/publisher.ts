@@ -36,6 +36,7 @@ import {
 import { getLandingPageById } from "../db";
 import { resolveMetaAudienceIds } from "../audienceSync";
 import type { AdCampaign } from "../../drizzle/schema";
+import type { AdCreative } from "@shared/adCreative";
 
 export class CampaignPublishError extends Error {
   readonly stage: string;
@@ -173,6 +174,19 @@ export async function campaignDestinationUrl(
   });
 }
 
+/** The landing page link for a post outside Meta's ads: its own source tag, and none of Meta's macros. */
+export async function campaignShareUrl(
+  campaign: Pick<AdCampaign, "name" | "utmCampaign">,
+  page: { slug: string; hostSite?: string | null },
+  crmBaseUrl: string,
+): Promise<string> {
+  const baseUrl = landingPageSiteUrl(page.hostSite, crmBaseUrl, await listWebsites());
+  const params = new URLSearchParams({
+    utm_source: "content360", utm_medium: "social", utm_campaign: campaign.utmCampaign ?? campaign.name,
+  });
+  return `${baseUrl.replace(/\/+$/, "")}/lp/${page.slug}?${params}`;
+}
+
 async function resolveCredentials(): Promise<MetaCredentials> {
   const settings = await getMetaSettings();
   if (!settings?.adAccountId || !settings.accessToken) {
@@ -232,7 +246,11 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
 
   const destinationUrl = await campaignDestinationUrl(campaign, page, baseUrl);
 
-  const creativeInput = (campaign.creative ?? {}) as Partial<MetaCreative>;
+  const creativeInput = (campaign.creative ?? {}) as AdCreative;
+  // Meta allows one format per ad. With pictures and a Reel, the pictures are
+  // the campaign's ad (metaAdId) and the Reel is a second ad in the same ad set.
+  const hasPicture = !!(creativeInput.imageUrl || creativeInput.imageHash || creativeInput.storyImageUrl);
+  const separateReel = hasPicture && !!creativeInput.videoUrl && !campaign.metaAdId;
   if (!creativeInput.primaryText) {
     throw new CampaignPublishError("creative", "Add ad copy (primary text) before publishing");
   }
@@ -302,30 +320,60 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
     }
 
     // ── Creative ───────────────────────────────────────────────────────────
+    const copy = {
+      primaryText: creativeInput.primaryText!,
+      headline: creativeInput.headline,
+      description: creativeInput.description,
+      callToAction: creativeInput.callToAction,
+      destinationUrl,
+    };
+    const reelMedia = async () => ({
+      videoId: await step("Video upload", () => ensureVideoReady(campaign, creds, baseUrl)),
+      thumbnailUrl: absoluteMediaUrl(creativeInput.thumbnailUrl, baseUrl),
+    });
+
+    // The Reel's ad comes first: metaAdId, set last, is what marks the campaign as published.
+    let reel: AdCreative = creativeInput;
+    if (separateReel && !reel.reelCreativeId) {
+      const media = await reelMedia();
+      const created = await step("Reel ad creative", () => createMetaAdCreative(creds, {
+        name: `${campaign.name} — Reel Creative`,
+        creative: { ...copy, ...media },
+      }));
+      reel = { ...reel, videoId: media.videoId, reelCreativeId: created.id };
+      await updateAdCampaign(campaignId, { creative: reel as any });
+    }
+
     let metaCreativeId = campaign.metaCreativeId ?? undefined;
     if (!metaCreativeId) {
-      const videoId = creativeInput.videoUrl
-        ? await step("Video upload", () => ensureVideoReady(campaign, creds, baseUrl))
-        : undefined;
+      const media = hasPicture || !creativeInput.videoUrl
+        ? {
+            imageUrl: absoluteMediaUrl(creativeInput.imageUrl, baseUrl),
+            imageHash: creativeInput.imageHash,
+            storyImageUrl: absoluteMediaUrl(creativeInput.storyImageUrl, baseUrl),
+          }
+        : await reelMedia();
       const created = await step("Ad creative", () => createMetaAdCreative(creds, {
         name: `${campaign.name} — Creative`,
-        creative: {
-          primaryText: creativeInput.primaryText!,
-          headline: creativeInput.headline,
-          description: creativeInput.description,
-          imageUrl: absoluteMediaUrl(creativeInput.imageUrl, baseUrl),
-          imageHash: creativeInput.imageHash,
-          videoId,
-          thumbnailUrl: absoluteMediaUrl(creativeInput.thumbnailUrl, baseUrl),
-          callToAction: creativeInput.callToAction,
-          destinationUrl,
-        },
+        creative: { ...copy, ...media },
+        platforms: metaTargeting.platforms,
       }));
       metaCreativeId = created.id;
       await updateAdCampaign(campaignId, { metaCreativeId });
     }
 
     // ── Ad ─────────────────────────────────────────────────────────────────
+    if (separateReel && !reel.reelAdId) {
+      const created = await step("Reel ad", () => createMetaAd(creds, {
+        name: `${campaign.name} — Reel Ad`,
+        adSetId: metaAdSetId!,
+        creativeId: reel.reelCreativeId!,
+        status: "PAUSED",
+      }));
+      reel = { ...reel, reelAdId: created.id };
+      await updateAdCampaign(campaignId, { creative: reel as any });
+    }
+
     let metaAdId = campaign.metaAdId ?? undefined;
     if (!metaAdId) {
       const created = await step("Ad", () => createMetaAd(creds, {
@@ -356,6 +404,11 @@ export async function publishCampaign(campaignId: number): Promise<PublishResult
     await updateAdCampaign(campaignId, { syncStatus: "error", syncError: message });
     throw new CampaignPublishError("publish", message);
   }
+}
+
+/** The campaign's ads on Meta: its main ad, and the Reel's when that is separate. */
+function adIds(campaign: AdCampaign): string[] {
+  return [campaign.metaAdId, (campaign.creative as AdCreative | null)?.reelAdId].filter((id): id is string => !!id);
 }
 
 /** Starts or pauses delivery of an already-published campaign. */
@@ -391,7 +444,7 @@ export async function setCampaignDelivery(
     // reads the way the CRM does.
     await updateObjectStatus(creds, campaign.metaCampaignId, metaStatus);
     if (campaign.metaAdSetId) await updateObjectStatus(creds, campaign.metaAdSetId, metaStatus);
-    if (campaign.metaAdId) await updateObjectStatus(creds, campaign.metaAdId, metaStatus);
+    for (const id of adIds(campaign)) await updateObjectStatus(creds, id, metaStatus);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await updateAdCampaign(campaignId, { syncStatus: "error", syncError: message });
@@ -413,7 +466,7 @@ export async function stopCampaign(campaignId: number): Promise<{ status: AdCamp
   if (campaign.metaCampaignId) {
     const creds = await resolveCredentials();
     try {
-      for (const id of [campaign.metaAdId, campaign.metaAdSetId, campaign.metaCampaignId]) {
+      for (const id of [...adIds(campaign), campaign.metaAdSetId, campaign.metaCampaignId]) {
         if (id) await updateObjectStatus(creds, id, "PAUSED");
       }
     } catch (err) {
