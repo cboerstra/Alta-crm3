@@ -10,7 +10,7 @@ import { useLocation, useParams } from "wouter";
 import { sameOriginUrl, templateBaseUrl } from "@shared/landingHosts";
 import { placeFormMount } from "@shared/embeddedForm";
 import { Loader2, Calendar, Clock } from "lucide-react";
-import { captureAttribution, toSubmitPayload, type Attribution } from "@/lib/attribution";
+import { captureAttribution, getAttribution, toSubmitPayload, type Attribution } from "@/lib/attribution";
 import {
   initPixel, trackPageView, trackConversion,
   detectPixelInMarkup, adoptExternalPixel, pageViewEventId,
@@ -313,17 +313,32 @@ export default function PublicLandingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pixelConfig?.enabled, pixelConfig?.pixelId, attributionReady, params.slug, pastedPixelId]);
 
+  // Browser-side conversion, sharing its event id with the server event so
+  // Meta counts one conversion rather than two.
+  const reportConversion = () => {
+    const eventId = attributionRef.current.eventId;
+    if (!eventId || !(pixelConfig?.enabled || pastedPixelId)) return;
+    const realEstate = page?.purpose === "home_search" || page?.pageType === "prospective_re_client";
+    trackConversion(pixelConfig?.eventName || "Lead", eventId, {
+      content_name: page?.title,
+      content_category: realEstate ? "real_estate_lead" : "mortgage_lead",
+    });
+  };
+
+  // For forms inside an uploaded page (alta-form-embed.js and scripts like it),
+  // which send their own sign-ups.
+  useEffect(() => {
+    window.AltaTracking = {
+      // Cookies are re-read: the pixel sets them after the page has loaded.
+      attribution: () => toSubmitPayload({ ...getAttribution(), eventId: attributionRef.current.eventId }),
+      converted: reportConversion,
+    };
+    return () => { delete window.AltaTracking; };
+  });
+
   const submitLead = trpc.leads.captureFromLandingPage.useMutation({
     onSuccess: (data, sent) => {
-      // Browser-side conversion, sharing its event id with the server event so
-      // Meta counts one conversion rather than two.
-      const eventId = attributionRef.current.eventId;
-      if (eventId && (pixelConfig?.enabled || pastedPixelId)) {
-        trackConversion(pixelConfig?.eventName || "Lead", eventId, {
-          content_name: page?.title,
-          content_category: page?.purpose === "home_search" ? "real_estate_lead" : "mortgage_lead",
-        });
-      }
+      reportConversion();
       if (sent.homeId) {
         // Stay on the search so they can keep looking.
         setAskedHomeIds((ids) => [...ids, sent.homeId!]);

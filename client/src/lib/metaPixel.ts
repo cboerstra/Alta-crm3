@@ -15,6 +15,8 @@ declare global {
   interface Window {
     fbq?: ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue?: unknown[] };
     _fbq?: unknown;
+    /** Lets forms inside an uploaded landing page report their own sign-ups. */
+    AltaTracking?: { attribution: () => Record<string, string>; converted: () => void };
   }
 }
 
